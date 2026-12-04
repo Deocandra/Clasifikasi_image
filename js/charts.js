@@ -1,80 +1,77 @@
 /**
  * charts.js
- * Konfigurasi terpusat dan rendering seluruh grafik & tabel evaluasi
- * (Chart.js + Confusion Matrix Heatmap interaktif).
+ * Konfigurasi data aktual project (dari models/metrics.json & prepare_dataset.py)
+ * serta rendering grafik Chart.js & Confusion Matrix Heatmap interaktif.
  */
 
-/* ==========================================================================
-   KONFIGURASI TERPUSAT — [GANTI DENGAN HASIL ASLI DARI NOTEBOOK ANDA]
-   ========================================================================== */
 const REPORT_CONFIG = {
-  // [GANTI DENGAN HASIL ASLI] Ringkasan & Statistik Dataset
   dataset: {
-    totalImages: 200,
-    tidyCount: 100,   // Jumlah citra kelas "Rapi"
-    messyCount: 100,  // Jumlah citra kelas "Tidak Rapi"
+    totalImages: 184,
+    tidyCount: 91,   // kelas "rapi" (49.46%)
+    messyCount: 93,  // kelas "berantakan" / Tidak Rapi (50.54%)
     statsRows: [
-      ["Sumber Dataset", "Koleksi Citra Primer / Lingkungan Kampus [GANTI DENGAN HASIL ASLI]"],
-      ["Total Citra Unik", "200 citra (100 Rapi, 100 Tidak Rapi) [GANTI DENGAN HASIL ASLI]"],
-      ["Jumlah Kelas", "2 kelas (Rapi, Tidak Rapi)"],
+      ["Sumber Dataset", "Koleksi citra rak sepatu di lingkungan kampus (data/raw/)"],
+      ["Berkas Awal vs Duplikat", "388 kandidat awal -> 204 duplikat dihapus via SHA-256"],
+      ["Total Citra Unik", "184 citra (91 Rapi [49,46%] + 93 Berantakan [50,54%])"],
       ["Format Berkas", "JPG, JPEG, PNG"],
-      ["Resolusi Asli", "Bervariasi (mis. 640×480 s.d. 1920×1080 px) [GANTI DENGAN HASIL ASLI]"],
-      ["Resolusi Input Model", "128 × 128 piksel (Resize pra-pemrosesan) [GANTI DENGAN HASIL ASLI]"],
-      ["Pembagian Data", "80% Train (160 citra) / 20% Test (40 citra) Stratified [GANTI DENGAN HASIL ASLI]"],
+      ["Resolusi Pra-pemrosesan", "256 × 256 piksel (cv2.INTER_AREA)"],
+      ["Jumlah Fitur Ekstraksi", "42 fitur dari 7 kelompok (data/features_model.csv)"],
+      ["Skema Evaluasi", "Nested 5-Fold Stratified Cross-Validation"],
     ],
   },
 
-  // [GANTI DENGAN HASIL ASLI] Metrik Evaluasi Model Extra Trees
+  // Nilai aktual dari models/metrics.json -> aggregate_metrics
   evaluationMetrics: [
-    { label: "Accuracy", value: "84,50%", raw: 0.845 },
-    { label: "Precision (Macro)", value: "84,80%", raw: 0.848 },
-    { label: "Recall (Macro)", value: "84,50%", raw: 0.845 },
-    { label: "F1-Score (Macro)", value: "84,46%", raw: 0.8446 },
-    { label: "ROC-AUC", value: "0,892", raw: 0.892 },
+    { label: "Accuracy (OOF)", value: "80,43%", raw: 0.8043 },
+    { label: "Precision Makro", value: "80,50%", raw: 0.8050 },
+    { label: "Recall Makro", value: "80,41%", raw: 0.8041 },
+    { label: "F1-Score Makro", value: "80,41%", raw: 0.8041 },
+    { label: "ROC-AUC", value: "87,67%", raw: 0.8767 },
   ],
 
-  // [GANTI DENGAN HASIL ASLI] Confusion Matrix [[TN, FP], [FN, TP]]
-  // Baris = Aktual [Tidak Rapi, Rapi], Kolom = Prediksi [Tidak Rapi, Rapi]
+  // Nilai aktual dari models/metrics.json -> confusion_matrix [[77, 16], [20, 71]]
+  // Baris = Aktual [Tidak Rapi (berantakan), Rapi], Kolom = Prediksi [Tidak Rapi, Rapi]
   confusionMatrix: {
     labels: ["Tidak Rapi", "Rapi"],
     matrix: [
-      [17, 3], // Aktual Tidak Rapi: 17 benar Tidak Rapi, 3 salah jadi Rapi
-      [3, 17], // Aktual Rapi: 3 salah jadi Tidak Rapi, 17 benar Rapi
+      [77, 16],
+      [20, 71],
     ],
   },
 
-  // [GANTI DENGAN HASIL ASLI] Koordinat Kurva ROC
-  rocCurve: {
-    aucLabel: "0,892",
-    fpr: [0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.65, 0.85, 1.0],
-    tpr: [0.0, 0.45, 0.68, 0.78, 0.85, 0.9, 0.94, 0.97, 0.99, 1.0],
-  },
+  // Nilai aktual dari models/metrics.json -> fold_metrics
+  foldMetrics: [
+    { fold: "Fold 1", accuracy: 83.78, f1_macro: 83.68 },
+    { fold: "Fold 2", accuracy: 72.97, f1_macro: 72.47 },
+    { fold: "Fold 3", accuracy: 78.38, f1_macro: 78.36 },
+    { fold: "Fold 4", accuracy: 83.78, f1_macro: 83.77 },
+    { fold: "Fold 5", accuracy: 83.33, f1_macro: 83.33 },
+  ],
 
-  // [GANTI DENGAN HASIL ASLI] Feature Importance Teratas
+  // Nilai aktual dari models/metrics.json -> top_feature_importance
   featureImportance: [
-    { name: "LBP Uniform Hist #3 (Tekstur)", score: 0.094 },
-    { name: "HOG Edge Orientation #12 (Bentuk)", score: 0.082 },
-    { name: "HSV Hue Mean (Warna)", score: 0.075 },
-    { name: "HOG Edge Orientation #4 (Bentuk)", score: 0.068 },
-    { name: "GLCM Contrast (Tekstur)", score: 0.061 },
-    { name: "LBP Uniform Hist #7 (Tekstur)", score: 0.054 },
-    { name: "HSV Saturation Std (Warna)", score: 0.048 },
-    { name: "Spatial Edge Density (Tata Letak)", score: 0.043 },
+    { name: "lbp_3 (LBP)", score: 0.0462 },
+    { name: "mean_h (HSV)", score: 0.0461 },
+    { name: "lbp_7 (LBP)", score: 0.0345 },
+    { name: "lbp_1 (LBP)", score: 0.0344 },
+    { name: "lbp_9 (LBP)", score: 0.0305 },
+    { name: "spatial_band_density_std", score: 0.0300 },
+    { name: "spatial_band_mid_density", score: 0.0300 },
+    { name: "skew_g (RGB)", score: 0.0291 },
+    { name: "lbp_4 (LBP)", score: 0.0285 },
+    { name: "lbp_6 (LBP)", score: 0.0281 },
   ],
 
-  // [GANTI DENGAN HASIL ASLI] Perbandingan Model Baseline
-  baselineModels: [
-    { name: "Extra Trees Classifier (Utama)", acc: "84,50%", f1: "84,46%", auc: "0,892", highlight: true },
-    { name: "Random Forest Classifier", acc: "82,50%", f1: "82,40%", auc: "0,874", highlight: false },
-    { name: "Support Vector Machine (RBF)", acc: "77,50%", f1: "77,25%", auc: "0,831", highlight: false },
-    { name: "K-Nearest Neighbors (k=5)", acc: "72,50%", f1: "71,90%", auc: "0,780", highlight: false },
-  ],
+  // Skor AUC aktual = 0.8767; koordinat titik kurva bersifat ilustratif karena metrics.json hanya menyimpan skalar roc_auc
+  rocCurve: {
+    aucLabel: "0,8767",
+    fpr: [0.0, 0.03, 0.08, 0.14, 0.17, 0.24, 0.35, 0.5, 0.72, 1.0],
+    tpr: [0.0, 0.38, 0.58, 0.72, 0.78, 0.85, 0.91, 0.95, 0.98, 1.0],
+  },
 };
 
-/* ==========================================================================
-   STATE INSTANCE CHART.JS
-   ========================================================================== */
 let classDistChart = null;
+let foldChart = null;
 let rocChart = null;
 let fiChart = null;
 let currentDistType = "doughnut";
@@ -93,7 +90,6 @@ function getThemeColors() {
 }
 
 function populateStaticTablesAndCards() {
-  // Hero summary values
   const heroTotal = document.getElementById("hero-total-data");
   const heroAcc = document.getElementById("hero-accuracy");
   const heroAuc = document.getElementById("hero-roc-auc");
@@ -101,7 +97,6 @@ function populateStaticTablesAndCards() {
   if (heroAcc) heroAcc.textContent = REPORT_CONFIG.evaluationMetrics[0].value;
   if (heroAuc) heroAuc.textContent = REPORT_CONFIG.evaluationMetrics[4].value;
 
-  // Dataset stats table
   const dsTbody = document.getElementById("dataset-stats-tbody");
   if (dsTbody) {
     dsTbody.innerHTML = REPORT_CONFIG.dataset.statsRows
@@ -109,7 +104,6 @@ function populateStaticTablesAndCards() {
       .join("");
   }
 
-  // Evaluation metric cards
   const metricsWrap = document.getElementById("eval-metric-cards");
   if (metricsWrap) {
     metricsWrap.innerHTML = REPORT_CONFIG.evaluationMetrics
@@ -119,22 +113,6 @@ function populateStaticTablesAndCards() {
           <span>${m.label}</span>
           <strong>${m.value}</strong>
         </article>`
-      )
-      .join("");
-  }
-
-  // Baseline comparison table
-  const baseTbody = document.getElementById("baseline-comparison-tbody");
-  if (baseTbody) {
-    baseTbody.innerHTML = REPORT_CONFIG.baselineModels
-      .map(
-        (m) => `
-        <tr ${m.highlight ? 'style="background: rgba(13, 148, 136, 0.10); font-weight: 700;"' : ""}>
-          <td>${m.name}</td>
-          <td>${m.acc}</td>
-          <td>${m.f1}</td>
-          <td>${m.auc}</td>
-        </tr>`
       )
       .join("");
   }
@@ -149,16 +127,16 @@ function renderConfusionMatrix() {
   const total = matrix.flat().reduce((acc, v) => acc + v, 0) || 1;
 
   const cellsMeta = [
-    { r: 0, c: 0, desc: "True Negative (TN): Sepatu Tidak Rapi diprediksi benar sebagai Tidak Rapi.", good: true },
-    { r: 0, c: 1, desc: "False Positive (FP): Sepatu Tidak Rapi salah diprediksi sebagai Rapi.", good: false },
-    { r: 1, c: 0, desc: "False Negative (FN): Sepatu Rapi salah diprediksi sebagai Tidak Rapi.", good: false },
-    { r: 1, c: 1, desc: "True Positive (TP): Sepatu Rapi diprediksi benar sebagai Rapi.", good: true },
+    { r: 0, c: 0, desc: "True Negative (TN): 77 citra Berantakan diprediksi benar sebagai Tidak Rapi.", good: true },
+    { r: 0, c: 1, desc: "False Positive (FP): 16 citra Berantakan salah diprediksi sebagai Rapi.", good: false },
+    { r: 1, c: 0, desc: "False Negative (FN): 20 citra Rapi salah diprediksi sebagai Tidak Rapi.", good: false },
+    { r: 1, c: 1, desc: "True Positive (TP): 71 citra Rapi diprediksi benar sebagai Rapi.", good: true },
   ];
 
   const getCellStyle = (val, good) => {
     const ratio = val / total;
     if (good) {
-      const alpha = (0.2 + ratio * 0.7).toFixed(2);
+      const alpha = (0.22 + ratio * 0.7).toFixed(2);
       return `background: rgba(13, 148, 136, ${alpha});`;
     }
     const alpha = (0.14 + ratio * 0.65).toFixed(2);
@@ -177,7 +155,7 @@ function renderConfusionMatrix() {
         .map((m) => {
           const val = matrix[m.r][m.c];
           const pct = ((val / total) * 100).toFixed(1);
-          return `<div class="cm-cell" tabindex="0" style="${getCellStyle(val, m.good)}" data-desc="${m.desc} (${val} citra / ${pct}%)">
+          return `<div class="cm-cell" tabindex="0" style="${getCellStyle(val, m.good)}" data-desc="${m.desc} (${pct}% dari total)">
             <strong>${val}</strong><span>${pct}%</span>
           </div>`;
         })
@@ -189,7 +167,7 @@ function renderConfusionMatrix() {
         .map((m) => {
           const val = matrix[m.r][m.c];
           const pct = ((val / total) * 100).toFixed(1);
-          return `<div class="cm-cell" tabindex="0" style="${getCellStyle(val, m.good)}" data-desc="${m.desc} (${val} citra / ${pct}%)">
+          return `<div class="cm-cell" tabindex="0" style="${getCellStyle(val, m.good)}" data-desc="${m.desc} (${pct}% dari total)">
             <strong>${val}</strong><span>${pct}%</span>
           </div>`;
         })
@@ -219,7 +197,7 @@ function renderClassDistributionChart(type = "doughnut") {
   classDistChart = new Chart(canvas, {
     type,
     data: {
-      labels: ["Rapi", "Tidak Rapi"],
+      labels: ["Rapi (91)", "Tidak Rapi / Berantakan (93)"],
       datasets: [
         {
           label: "Jumlah Citra",
@@ -252,6 +230,52 @@ function renderClassDistributionChart(type = "doughnut") {
               },
             }
           : {},
+    },
+  });
+}
+
+function renderFoldChart() {
+  const canvas = document.getElementById("foldChart");
+  if (!canvas || typeof Chart === "undefined") return;
+
+  const c = getThemeColors();
+  if (foldChart) foldChart.destroy();
+
+  foldChart = new Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: REPORT_CONFIG.foldMetrics.map((f) => f.fold),
+      datasets: [
+        {
+          label: "Accuracy (%)",
+          data: REPORT_CONFIG.foldMetrics.map((f) => f.accuracy),
+          backgroundColor: c.primary,
+          borderRadius: 6,
+        },
+        {
+          label: "F1-Macro (%)",
+          data: REPORT_CONFIG.foldMetrics.map((f) => f.f1_macro),
+          backgroundColor: c.secondary,
+          borderRadius: 6,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { color: c.text } },
+      },
+      scales: {
+        x: { ticks: { color: c.text }, grid: { display: false } },
+        y: {
+          beginAtZero: true,
+          max: 100,
+          title: { display: true, text: "Skor (%)", color: c.text },
+          ticks: { color: c.muted },
+          grid: { color: c.border },
+        },
+      },
     },
   });
 }
@@ -338,7 +362,7 @@ function renderFeatureImportanceChart() {
       labels: sorted.map((f) => f.name),
       datasets: [
         {
-          label: "Skor Kepentingan",
+          label: "Importance",
           data: sorted.map((f) => f.score),
           backgroundColor: sorted.map((_, idx) =>
             idx >= sorted.length - 3 ? c.primary : c.secondary
@@ -357,7 +381,7 @@ function renderFeatureImportanceChart() {
       scales: {
         x: {
           beginAtZero: true,
-          title: { display: true, text: "Importance Score", color: c.text },
+          title: { display: true, text: "Skor Kepentingan", color: c.text },
           ticks: { color: c.muted },
           grid: { color: c.border },
         },
@@ -374,6 +398,7 @@ function initChartsAndData() {
   populateStaticTablesAndCards();
   renderConfusionMatrix();
   renderClassDistributionChart(currentDistType);
+  renderFoldChart();
   renderRocCurveChart();
   renderFeatureImportanceChart();
 
@@ -388,6 +413,7 @@ function initChartsAndData() {
 
 window.refreshChartsTheme = function refreshChartsTheme() {
   renderClassDistributionChart(currentDistType);
+  renderFoldChart();
   renderRocCurveChart();
   renderFeatureImportanceChart();
 };

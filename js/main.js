@@ -1,57 +1,53 @@
 /**
  * main.js
- * Mengatur navigasi sticky, scroll spy, dark/light mode toggle, reading progress,
- * stepper pipeline Data Preparation, copy code, dan ilustrasi before/after slider.
+ * Navigasi sticky, scroll spy, dark/light toggle, reading progress,
+ * stepper pipeline asli project (prepare_dataset.py & src/image_features.py),
+ * tombol copy, dan ilustrasi before/after preprocessing.
  */
 
-/* ==========================================================================
-   DATA STEPPER PIPELINE (BAGIAN 03) — MUDAH DISESUAIKAN
-   ========================================================================== */
 const PIPELINE_STEPS = [
   {
-    title: "1. Load Gambar & Konversi Ruang Warna",
-    desc: "Membaca file citra dari direktori kelas (Rapi / Tidak Rapi) dan mengonversinya dari BGR ke RGB.",
-    code: `import cv2\n\nimg_bgr = cv2.imread("assets/images/rapi-1.jpg")\nimg_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)\nprint("Ukuran asli:", img_rgb.shape)`,
+    title: "1. Pemindaian & Deduplikasi SHA-256",
+    desc: "Membaca file gambar secara aman lintas OS (np.fromfile + cv2.imdecode) dan membuang gambar duplikat identik menggunakan hash SHA-256.",
+    code: `def hitung_sha256(file_path: Path) -> str:\n    penghitung_hash = hashlib.sha256()\n    with file_path.open("rb") as f:\n        while blok := f.read(65536):\n            penghitung_hash.update(blok)\n    return penghitung_hash.hexdigest()`,
   },
   {
-    title: "2. Resize Citra ke Ukuran Seragam (128×128)",
-    desc: "Menyeragamkan resolusi seluruh citra sepatu agar dimensi vektor fitur yang dihasilkan selalu identik.",
-    code: `TARGET_SIZE = (128, 128)\nimg_resized = cv2.resize(img_rgb, TARGET_SIZE, interpolation=cv2.INTER_AREA)`,
+    title: "2. Resize Seragam ke 256×256 Piksel",
+    desc: "Setiap citra masukan diubah ukurannya ke 256×256 piksel menggunakan interpolasi cv2.INTER_AREA agar ekstraksi fitur konsisten.",
+    code: `def preprocess_image(image_rgb: np.ndarray, size: tuple[int, int] = (256, 256)) -> np.ndarray:\n    return cv2.resize(image_rgb, size, interpolation=cv2.INTER_AREA)`,
   },
   {
-    title: "3. Normalisasi Intensitas Piksel",
-    desc: "Menskalakan nilai piksel dari rentang [0, 255] menjadi [0.0, 1.0] untuk stabilitas perhitungan numerik.",
-    code: `import numpy as np\n\nimg_norm = img_resized.astype(np.float32) / 255.0`,
+    title: "3. Deteksi Tepi Canny Adaptif & Tekstur GLCM",
+    desc: "Menghitung ambang Canny otomatis berbasis median (67%–133% median) serta 6 properti matriks GLCM pada jarak 1 piksel.",
+    code: `lower, upper = hitung_ambang_canny(gray)\nedges = cv2.Canny(gray, lower, upper)\nglcm = graycomatrix(gray, distances=[1], angles=[0], levels=256, symmetric=True, normed=True)`,
   },
   {
-    title: "4. Augmentasi Data Latih",
-    desc: "Memperkaya variasi dataset latih dengan horizontal flip, rotasi ringan, dan variasi kecerahan.",
-    code: `img_flip = cv2.flip(img_resized, 1)\nM = cv2.getRotationMatrix2D((64, 64), angle=10, scale=1.0)\nimg_rot = cv2.warpAffine(img_resized, M, (128, 128))\nimg_bright = np.clip(img_norm * 1.15, 0.0, 1.0)`,
+    title: "4. Statistik Warna RGB & HSV",
+    desc: "Mengekstraksi mean, standar deviasi, dan skewness pada ruang warna RGB (9 fitur) serta mean dan std pada ruang warna HSV (6 fitur).",
+    code: `hsv = cv2.cvtColor(img_resized, cv2.COLOR_RGB2HSV)\n# RGB: mean, std, skew per kanal (9 fitur)\n# HSV: mean & std per kanal H, S, V (6 fitur)`,
   },
   {
-    title: "5. Ekstraksi Fitur (HOG, Histogram HSV, Tekstur LBP)",
-    desc: "Mengubah citra menjadi fitur bentuk (HOG), distribusi warna (HSV), dan pola tekstur lokal (LBP).",
-    code: `from skimage.feature import hog, local_binary_pattern\n\ngray = cv2.cvtColor(img_resized, cv2.COLOR_RGB2GRAY)\nhog_feat = hog(gray, orientations=9, pixels_per_cell=(16, 16), cells_per_block=(2, 2))\nhsv = cv2.cvtColor(img_resized, cv2.COLOR_RGB2HSV)\nhist_h = cv2.calcHist([hsv], [0], None, [16], [0, 180]).flatten()\nlbp = local_binary_pattern(gray, P=8, R=1, method="uniform")\nlbp_hist, _ = np.histogram(lbp.ravel(), bins=10, range=(0, 10), density=True)\nfeatures = np.concatenate([hog_feat, hist_h, lbp_hist])`,
+    title: "5. Tekstur Local Binary Pattern (LBP)",
+    desc: "Menghitung histogram pola biner lokal uniform (P=8, R=1) menghasilkan 10 bin distribusi tekstur mikro.",
+    code: `lbp = local_binary_pattern(gray, P=8, R=1, method="uniform")\nhist, _ = np.histogram(lbp.ravel(), bins=10, range=(0, 10), density=True)`,
   },
   {
-    title: "6. Train / Test Split (80/20 Stratified)",
-    desc: "Membagi data menjadi 80% latih dan 20% uji sambil menjaga proporsi kelas Rapi & Tidak Rapi seimbang.",
-    code: `from sklearn.model_selection import train_test_split\n\nX_train, X_test, y_train, y_test = train_test_split(\n    X, y, test_size=0.20, stratify=y, random_state=42\n)`,
+    title: "6. Tata Letak Spasial, Garis Hough & Kontur",
+    desc: "Membagi peta tepi Canny menjadi 3 pita horizontal (atas, tengah, bawah) serta mendeteksi garis Hough probabilistik dan kontur objek.",
+    code: `lines = cv2.HoughLinesP(edges, 1, np.pi / 180, threshold=30, minLineLength=20, maxLineGap=10)\ncontours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)`,
   },
   {
-    title: "7. Feature Scaling (StandardScaler)",
-    desc: "Menyamakan skala fitur pada data latih (fit_transform) lalu menerapkannya ke data uji (transform).",
-    code: `from sklearn.preprocessing import StandardScaler\n\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled = scaler.transform(X_test)`,
+    title: "7. Penyimpanan Vektor 42 Fitur ke CSV",
+    desc: "Menggabungkan seluruh 42 fitur untuk 184 citra unik dan menyimpannya ke data/features_model.csv untuk pelatihan model.",
+    code: `df = pd.DataFrame(rows)\ndf.to_csv("data/features_model.csv", index=False)\nprint("Shape dataset fitur:", df.shape)  # (184, 44 termasuk filename & label)`,
   },
 ];
 
 document.addEventListener("DOMContentLoaded", () => {
-  // 1. Highlight.js initial run
   if (typeof hljs !== "undefined") {
     hljs.highlightAll();
   }
 
-  // 2. Mobile Navbar Toggle
   const navToggle = document.getElementById("nav-toggle");
   const navMenu = document.getElementById("nav-menu");
   if (navToggle && navMenu) {
@@ -68,7 +64,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 3. Dark / Light Mode Toggle
   const themeToggle = document.getElementById("theme-toggle");
   const themeIcon = document.getElementById("theme-icon");
   const themeLabel = document.getElementById("theme-label");
@@ -94,7 +89,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 4. Reading Progress Bar & Scroll Spy
   const progressBar = document.getElementById("reading-progress-bar");
   const sections = Array.from(document.querySelectorAll(".report-section"));
   const navLinks = Array.from(document.querySelectorAll(".nav-link"));
@@ -123,7 +117,6 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
-  // 5. Reveal Animation on Scroll
   const revealEls = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(
@@ -142,7 +135,6 @@ document.addEventListener("DOMContentLoaded", () => {
     revealEls.forEach((el) => el.classList.add("visible"));
   }
 
-  // 6. Stepper Pipeline Interaktif (Bagian 03)
   const stepBtns = document.querySelectorAll(".step-item");
   const stepTitle = document.getElementById("step-detail-title");
   const stepDesc = document.getElementById("step-detail-desc");
@@ -171,7 +163,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // 7. Tombol Copy Kode
   document.querySelectorAll(".btn-copy").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const targetId = btn.dataset.copyTarget;
@@ -197,7 +188,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // 8. Ilustrasi Before / After Preprocessing Canvas + Slider
   const canvasBefore = document.getElementById("canvas-before");
   const canvasAfter = document.getElementById("canvas-after");
   const compareOverlay = document.getElementById("compare-overlay");
@@ -206,12 +196,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const prepSliderVal = document.getElementById("prep-slider-val");
 
   function drawShoeIllustration(ctx, width, height, processed) {
-    // Background lantai / grid preprocessing
     ctx.fillStyle = processed ? "#ecfeff" : "#334155";
     ctx.fillRect(0, 0, width, height);
 
     if (processed) {
-      // Grid kotak 128x128 (simulasi sel HOG/spasial)
       ctx.strokeStyle = "rgba(13, 148, 136, 0.22)";
       ctx.lineWidth = 1;
       for (let x = 0; x <= width; x += 38) {
@@ -227,26 +215,22 @@ document.addEventListener("DOMContentLoaded", () => {
         ctx.stroke();
       }
     } else {
-      // Simulasi noise pencahayaan & bayangan sebelum preprocessing
       for (let i = 0; i < 220; i++) {
         ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.12)";
         ctx.fillRect((i * 53) % width, (i * 29) % height, 10, 10);
       }
     }
 
-    // Gambar ilustrasi sepasang sepatu (kiri & kanan)
     const drawSingleShoe = (cx, cy, tilt) => {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(tilt);
 
-      // Sol sepatu
       ctx.fillStyle = processed ? "#0f766e" : "#1e293b";
       ctx.beginPath();
       ctx.roundRect(-85, 22, 175, 24, 10);
       ctx.fill();
 
-      // Badan sepatu
       ctx.fillStyle = processed ? "#0284c7" : "#475569";
       ctx.beginPath();
       ctx.moveTo(-78, 22);
@@ -256,14 +240,12 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.closePath();
       ctx.fill();
 
-      // Outline tepi tegas untuk ilustrasi fitur pasca-preprocessing
       if (processed) {
         ctx.strokeStyle = "#f59e0b";
         ctx.lineWidth = 2.5;
         ctx.stroke();
       }
 
-      // Garis tali sepatu
       ctx.strokeStyle = processed ? "#ffffff" : "#94a3b8";
       ctx.lineWidth = 3;
       for (let k = -10; k <= 24; k += 14) {
@@ -282,8 +264,8 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.font = "600 14px Inter, sans-serif";
     ctx.fillText(
       processed
-        ? "Normalized [0,1] • Resize 128×128 • Deteksi Tepi Aktif"
-        : "Raw Camera Image • Pencahayaan Gelap & Noise",
+        ? "Resize 256×256 • Canny Edge + Grid Spasial Aktif"
+        : "Citra Mentah Kamera • Pencahayaan & Noise Asli",
       18,
       28
     );

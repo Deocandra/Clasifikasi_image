@@ -676,6 +676,15 @@ pre {
   padding: 0.9rem;
 }
 
+.gallery-img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+  border: 1px solid var(--border);
+}
+
 .gallery-card figcaption {
   margin-top: 0.7rem;
   display: flex;
