@@ -9,8 +9,12 @@ Penggunaan:
 
 from __future__ import annotations
 
+import io
 import json
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import cv2
@@ -181,7 +185,7 @@ with st.sidebar:
     st.markdown("## 📥 Sumber Gambar")
     input_mode = st.radio(
         "Pilih sumber input:",
-        ("Upload Gambar", "Ambil Foto via Webcam"),
+        ("Upload Gambar", "Ambil Foto via Webcam", "Kamera ESP32-CAM (WiFi/IP)"),
         horizontal=False,
     )
 
@@ -212,6 +216,52 @@ st.markdown(
 def pil_to_rgb(pil_img: Image.Image) -> np.ndarray:
     """Mengonversi objek PIL Image ke array numpy RGB berformat uint8."""
     return np.asarray(pil_img.convert("RGB"), dtype=np.uint8)
+
+
+def normalize_esp32_url(raw_url: str) -> str:
+    """Menormalisasi alamat IP/URL ESP32-CAM ke endpoint snapshot HTTP."""
+    cleaned = raw_url.strip()
+    if not cleaned:
+        raise ValueError("Alamat IP atau URL ESP32-CAM tidak boleh kosong.")
+    if not cleaned.startswith(("http://", "https://")):
+        cleaned = f"http://{cleaned}"
+    parsed = urllib.parse.urlsplit(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError("Format URL tidak valid. Contoh: http://192.168.1.50/capture")
+    path = parsed.path if parsed.path not in ("", "/") else "/capture"
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, path, parsed.query, ""))
+
+
+def _extract_jpeg_from_mjpeg_stream(resp, max_bytes: int = 2 * 1024 * 1024) -> bytes:
+    """Mengambil satu frame JPEG pertama dari stream MJPEG ESP32-CAM."""
+    buf = bytearray()
+    while len(buf) < max_bytes:
+        chunk = resp.read(4096)
+        if not chunk:
+            break
+        buf.extend(chunk)
+        start = buf.find(b"\xff\xd8")
+        if start != -1:
+            end = buf.find(b"\xff\xd9", start + 2)
+            if end != -1:
+                return bytes(buf[start : end + 2])
+    raise ValueError("Frame JPEG tidak ditemukan dari stream ESP32-CAM.")
+
+
+def fetch_esp32_image(raw_url: str, timeout: float = 8.0) -> tuple[Image.Image, str]:
+    """Mengambil satu frame gambar dari ESP32-CAM melalui HTTP snapshot atau MJPEG stream."""
+    target_url = normalize_esp32_url(raw_url)
+    req = urllib.request.Request(target_url, headers={"User-Agent": "Streamlit-ESP32-Client/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        content_type = (resp.headers.get("Content-Type") or "").lower()
+        if "multipart/x-mixed-replace" in content_type:
+            img_bytes = _extract_jpeg_from_mjpeg_stream(resp)
+        else:
+            img_bytes = resp.read(10 * 1024 * 1024)
+
+    pil_img = Image.open(io.BytesIO(img_bytes))
+    pil_img.load()
+    return pil_img, target_url
 
 
 def run_inference(image_rgb: np.ndarray, model, metrics: dict) -> None:
@@ -352,7 +402,7 @@ with col_left:
             pil_img = Image.open(uploaded)
             image_rgb_input = pil_to_rgb(pil_img)
 
-    else:  # Kamera / Webcam
+    elif input_mode == "Ambil Foto via Webcam":  # Kamera / Webcam
         st.markdown('<div class="card">', unsafe_allow_html=True)
         st.markdown("#### 📷 Ambil Foto via Webcam")
         camera_photo = st.camera_input("Arahkan kamera ke rak sepatu, lalu ambil foto:")
@@ -361,6 +411,46 @@ with col_left:
         if camera_photo is not None:
             pil_img = Image.open(camera_photo)
             image_rgb_input = pil_to_rgb(pil_img)
+
+    else:  # Kamera ESP32-CAM (WiFi/IP)
+        st.markdown('<div class="card">', unsafe_allow_html=True)
+        st.markdown("#### 📡 Ambil Foto dari ESP32-CAM")
+        esp32_url_input = st.text_input(
+            "Alamat IP / URL Snapshot ESP32-CAM",
+            value=st.session_state.get("esp32_url_input", "http://192.168.1.50/capture"),
+            help="Masukkan IP ESP32-CAM (otomatis mengarah ke /capture) atau URL lengkap seperti http://192.168.1.50/capture",
+        )
+        st.session_state["esp32_url_input"] = esp32_url_input
+        st.caption(
+            "💡 Pastikan ESP32-CAM dan server Docker berada di jaringan WiFi/LAN yang sama. "
+            "Jika hanya mengisi IP (mis. `192.168.1.50`), sistem otomatis mengakses `/capture`."
+        )
+
+        col_btn1, col_btn2 = st.columns([2, 1])
+        with col_btn1:
+            capture_clicked = st.button("📸 Ambil Foto ESP32", key="btn_esp32_capture")
+        with col_btn2:
+            if st.button("🗑️ Reset", key="btn_esp32_reset"):
+                st.session_state.pop("esp32_image", None)
+                st.session_state.pop("esp32_resolved_url", None)
+
+        if capture_clicked:
+            try:
+                with st.spinner("Menghubungi ESP32-CAM dan mengambil gambar…"):
+                    pil_img, resolved_url = fetch_esp32_image(esp32_url_input)
+                st.session_state["esp32_image"] = pil_to_rgb(pil_img)
+                st.session_state["esp32_resolved_url"] = resolved_url
+                st.success(f"Berhasil mengambil gambar dari `{resolved_url}`")
+            except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+                st.error(
+                    f"Gagal terhubung ke ESP32-CAM: {exc}. "
+                    "Periksa IP/URL, pastikan firmware CameraWebServer aktif, dan berada di jaringan yang sama."
+                )
+
+        st.markdown("</div>", unsafe_allow_html=True)
+
+        if "esp32_image" in st.session_state:
+            image_rgb_input = st.session_state["esp32_image"]
 
 with col_right:
     if image_rgb_input is None:
@@ -371,7 +461,7 @@ with col_right:
                 <div style="font-size:52px;margin-bottom:10px">🖼️</div>
                 <h4 style="color:#607D8B;margin:0">Belum Ada Gambar</h4>
                 <p style="font-size:13px;margin-top:6px">
-                    Unggah gambar atau ambil foto via webcam untuk memulai klasifikasi.
+                    Unggah gambar, ambil foto via webcam, atau hubungkan kamera ESP32-CAM untuk memulai klasifikasi.
                 </p>
             </div>
             """,

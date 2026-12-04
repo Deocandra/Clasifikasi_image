@@ -46,3 +46,11 @@ docker run -d -p 8081:8081 --name klasifikasi-citra-sepatu klasifikasi-citra-sep
 pip install -r requirements.txt
 streamlit run app.py --server.port=8081
 ```
+
+## Koneksi Modul Kamera ESP32-CAM
+
+1. Flash **ESP32-CAM** dengan firmware HTTP camera server (misalnya contoh bawaan Arduino IDE `CameraWebServer`) dan catat alamat IP lokalnya (misalnya `192.168.1.50`).
+2. Pastikan **ESP32-CAM** dan perangkat yang menjalankan Docker berada di jaringan WiFi/LAN yang sama.
+3. Pada sidebar aplikasi web (`http://localhost:8081`), pilih sumber gambar **Kamera ESP32-CAM (WiFi/IP)**.
+4. Masukkan IP atau URL snapshot (contoh `http://192.168.1.50/capture` atau cukup `192.168.1.50`), klik **Ambil Foto ESP32**, lalu klik **Klasifikasikan Gambar Ini**.
+
