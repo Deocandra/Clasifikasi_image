@@ -1,0 +1,25 @@
+# Byte-compiled / cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# Folder gambar mentah berukuran besar (~1.16 GB) agar repository GitHub ringan
+# (data/features_model.csv dan models/extra_trees.joblib tetap ikut ter-commit)
+data/raw/
+dataset/
+dataset_grayscale/

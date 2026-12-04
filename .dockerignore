@@ -1,0 +1,21 @@
+# Folder data gambar mentah berukuran besar (~1.16 GB) tidak perlu masuk Docker image
+data/raw/
+dataset/
+dataset_grayscale/
+
+# File dokumentasi, paper, dan notebook tidak dibutuhkan saat menjalankan aplikasi web
+paper/
+*.ipynb
+*.pdf
+*.docx
+
+# Cache dan file sistem
+__pycache__/
+*.py[cod]
+*$py.class
+.git/
+.gitignore
+.venv/
+venv/
+.vscode/
+.idea/
