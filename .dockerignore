@@ -3,8 +3,9 @@ data/raw/
 dataset/
 dataset_grayscale/
 
-# Folder dokumentasi, paper, halaman GitHub Pages statis, dan notebook tidak dibutuhkan di container Streamlit
+# Folder dokumentasi, paper, Jupyter Book, halaman GitHub Pages statis, dan notebook tidak dibutuhkan di container Streamlit
 paper/
+book/
 index.html
 css/
 js/

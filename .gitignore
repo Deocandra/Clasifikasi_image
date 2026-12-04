@@ -18,6 +18,9 @@ Thumbs.db
 # Notebook checkpoints
 .ipynb_checkpoints/
 
+# Build artifacts Jupyter Book (hasil compile HTML cukup dipublikasikan ke branch gh-pages bila perlu)
+book/_build/
+
 # Folder gambar mentah berukuran besar (~1.16 GB) agar repository GitHub ringan
 # (data/features_model.csv dan models/extra_trees.joblib tetap ikut ter-commit)
 data/raw/
