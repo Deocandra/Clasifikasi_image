@@ -1,0 +1,10 @@
+# Struktur Daftar Isi Jupyter Book (penomoran 01-04 lalu 08-09 sesuai kerangka)
+format: jb-book
+root: intro
+chapters:
+  - file: 01_business_understanding
+  - file: 02_data_understanding
+  - file: 03_data_preparation
+  - file: 04_modeling_evaluasi
+  - file: 08_deployment
+  - file: 09_kesimpulan

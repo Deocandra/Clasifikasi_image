@@ -3,12 +3,22 @@ data/raw/
 dataset/
 dataset_grayscale/
 
-# Folder dokumentasi, paper, Jupyter Book, halaman GitHub Pages statis, dan notebook tidak dibutuhkan di container Streamlit
+# Folder dokumentasi, paper, Jupyter Book, dan notebook tidak dibutuhkan di container Streamlit
 paper/
 book/
-index.html
-css/
-js/
+_build/
+_config.yml
+_toc.yml
+references.bib
+intro.md
+01_business_understanding.md
+02_data_understanding.md
+03_data_preparation.md
+04_modeling_evaluasi.md
+08_deployment.md
+09_kesimpulan.md
+images/
+.github/
 *.ipynb
 *.pdf
 *.docx
