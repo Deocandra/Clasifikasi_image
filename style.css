@@ -1,0 +1,334 @@
+/* ==========================================================================
+   style.css — Tema Dashboard Klasifikasi Kerapian Sepatu
+   Palet: Deep Navy + Teal (#0D9488) + Sky Blue (#0284C7) + Accent (#F59E0B)
+   Mendukung Light Mode dan Dark Mode lewat CSS variables Streamlit.
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Sembunyikan menu/footer bawaan Streamlit; pertahankan header transparan agar toggle sidebar tetap berfungsi */
+#MainMenu { visibility: hidden; }
+footer { visibility: hidden; }
+header[data-testid="stHeader"] { background: transparent; }
+
+.block-container {
+    max-width: 1240px;
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+}
+
+/* --------------------------------------------------------------------------
+   HERO HEADER
+   -------------------------------------------------------------------------- */
+.hero-banner {
+    background: linear-gradient(135deg, #0F172A 0%, #134E4A 52%, #0284C7 100%);
+    border-radius: 20px;
+    padding: 30px 32px;
+    color: #F8FAFC;
+    margin-bottom: 22px;
+    box-shadow: 0 10px 30px rgba(13, 148, 136, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.hero-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.hero-badge {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #CCFBF1;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    padding: 4px 12px;
+    border-radius: 999px;
+}
+
+.hero-badge-accent {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #FDE68A;
+}
+
+.hero-banner h1 {
+    font-size: 2rem;
+    font-weight: 800;
+    margin: 0 0 8px 0;
+    color: #FFFFFF;
+    line-height: 1.2;
+}
+
+.hero-banner p {
+    font-size: 0.98rem;
+    color: #E2E8F0;
+    margin: 0;
+    line-height: 1.65;
+    max-width: 880px;
+}
+
+/* --------------------------------------------------------------------------
+   KARTU UMUM (ADAPTIF LIGHT & DARK MODE)
+   -------------------------------------------------------------------------- */
+.ui-card {
+    background: var(--secondary-background-color);
+    color: var(--text-color);
+    border-radius: 16px;
+    padding: 20px 22px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    margin-bottom: 14px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.ui-card:hover {
+    border-color: rgba(13, 148, 136, 0.45);
+    box-shadow: 0 8px 24px rgba(13, 148, 136, 0.10);
+}
+
+.ui-card h4 {
+    margin: 0 0 8px 0;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.ui-card p {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    opacity: 0.88;
+}
+
+/* --------------------------------------------------------------------------
+   SIDEBAR BRANDING & INFO CARD
+   -------------------------------------------------------------------------- */
+[data-testid="stSidebar"] {
+    border-right: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.sidebar-brand {
+    background: linear-gradient(135deg, #0F172A 0%, #0D9488 100%);
+    color: #FFFFFF;
+    border-radius: 16px;
+    padding: 18px 16px;
+    margin-bottom: 16px;
+    text-align: center;
+    box-shadow: 0 6px 18px rgba(13, 148, 136, 0.20);
+}
+
+.sidebar-brand .brand-icon {
+    font-size: 36px;
+    line-height: 1;
+    margin-bottom: 6px;
+}
+
+.sidebar-brand h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.sidebar-brand span {
+    font-size: 0.78rem;
+    color: #CCFBF1;
+}
+
+.sidebar-about {
+    background: rgba(13, 148, 136, 0.08);
+    border: 1px solid rgba(13, 148, 136, 0.25);
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--text-color);
+}
+
+/* --------------------------------------------------------------------------
+   TABS MODERN
+   -------------------------------------------------------------------------- */
+[data-baseweb="tab-list"] {
+    gap: 8px;
+    background: var(--secondary-background-color);
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    margin-bottom: 16px;
+}
+
+[data-baseweb="tab"] {
+    border-radius: 10px !important;
+    padding: 8px 18px !important;
+    font-weight: 600 !important;
+    color: var(--text-color) !important;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+[data-baseweb="tab"]:hover {
+    background: rgba(13, 148, 136, 0.10) !important;
+}
+
+[aria-selected="true"][data-baseweb="tab"] {
+    background: linear-gradient(90deg, #0D9488, #0284C7) !important;
+    color: #FFFFFF !important;
+}
+
+/* --------------------------------------------------------------------------
+   UPLOADER & METRIC CARDS
+   -------------------------------------------------------------------------- */
+[data-testid="stFileUploaderDropzone"] {
+    border: 2px dashed rgba(13, 148, 136, 0.45);
+    border-radius: 14px;
+    background: rgba(13, 148, 136, 0.04);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+[data-testid="stFileUploaderDropzone"]:hover {
+    border-color: #0D9488;
+    background: rgba(13, 148, 136, 0.09);
+}
+
+[data-testid="stMetric"] {
+    background: var(--secondary-background-color);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+/* --------------------------------------------------------------------------
+   TOMBOL UTAMA & DOWNLOAD
+   -------------------------------------------------------------------------- */
+div.stButton > button,
+div.stDownloadButton > button {
+    background: linear-gradient(90deg, #0D9488, #0284C7);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 12px;
+    min-height: 44px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    padding: 0.55rem 1.2rem;
+    box-shadow: 0 4px 14px rgba(13, 148, 136, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+div.stButton > button:hover,
+div.stDownloadButton > button:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.34);
+    color: #FFFFFF;
+}
+
+div.stButton > button:active {
+    transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   KARTU HASIL PREDIKSI & EMPTY STATE
+   -------------------------------------------------------------------------- */
+.result-card {
+    border-radius: 18px;
+    padding: 24px 22px;
+    text-align: center;
+    margin-bottom: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+.result-rapi {
+    background: rgba(16, 185, 129, 0.14);
+    border: 2px solid #10B981;
+}
+
+.result-rapi .result-tag {
+    color: #10B981;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.result-rapi h2 {
+    color: #059669;
+    font-size: 1.85rem;
+    font-weight: 800;
+    margin: 6px 0 8px 0;
+}
+
+.result-tidak-rapi {
+    background: rgba(239, 68, 68, 0.13);
+    border: 2px solid #EF4444;
+}
+
+.result-tidak-rapi .result-tag {
+    color: #EF4444;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.result-tidak-rapi h2 {
+    color: #DC2626;
+    font-size: 1.85rem;
+    font-weight: 800;
+    margin: 6px 0 8px 0;
+}
+
+.result-desc {
+    color: var(--text-color);
+    font-size: 0.93rem;
+    line-height: 1.55;
+    margin: 0;
+    opacity: 0.92;
+}
+
+.empty-state {
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    border: 2px dashed rgba(148, 163, 184, 0.35);
+    border-radius: 18px;
+    padding: 28px;
+    background: var(--secondary-background-color);
+    color: var(--text-color);
+}
+
+.empty-state .empty-icon {
+    font-size: 54px;
+    margin-bottom: 10px;
+}
+
+.empty-state h4 {
+    margin: 0 0 6px 0;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.empty-state p {
+    font-size: 0.9rem;
+    opacity: 0.75;
+    max-width: 380px;
+    margin: 0;
+    line-height: 1.55;
+}
+
+.app-footer {
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--text-color);
+    opacity: 0.7;
+    padding: 18px 0 8px 0;
+}

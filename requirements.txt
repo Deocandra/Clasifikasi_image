@@ -7,3 +7,4 @@ numpy==2.3.5
 streamlit==1.65.0
 joblib==1.5.3
 Pillow==11.0.0
+plotly==7.2.0
