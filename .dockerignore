@@ -3,8 +3,9 @@ data/raw/
 dataset/
 dataset_grayscale/
 
-# File dokumentasi, paper, dan notebook tidak dibutuhkan saat menjalankan aplikasi web
+# Folder dokumentasi, paper, web statis, dan notebook tidak dibutuhkan di container Streamlit
 paper/
+web_statis/
 *.ipynb
 *.pdf
 *.docx

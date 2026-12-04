@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laporan Interaktif — Klasifikasi Kerapihan Sepatu (Extra Trees)</title>
+  <meta
+    name="description"
+    content="Laporan Data Science interaktif dan dashboard simulasi klasifikasi kerapihan citra sepatu (Rapi vs Tidak Rapi) menggunakan algoritma Extra Trees Classifier."
+  />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Highlight.js untuk Syntax Highlighting Kode Python -->
+  <link
+    id="hljs-theme-light"
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css"
+  />
+  <link
+    id="hljs-theme-dark"
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css"
+    disabled
+  />
+
+  <!-- Stylesheet Utama -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Progress Bar Membaca -->
+  <div class="reading-progress-track" aria-hidden="true">
+    <div id="reading-progress-bar" class="reading-progress-bar"></div>
+  </div>
+
+  <!-- Navigasi Sticky -->
+  <header class="site-header" id="top">
+    <nav class="navbar container" aria-label="Navigasi Utama">
+      <a href="#top" class="brand" aria-label="Beranda Klasifikasi Kerapihan Sepatu">
+        <span class="brand-logo" aria-hidden="true">👟</span>
+        <span class="brand-text">
+          <strong>ShoeTidiness ML</strong>
+          <small>Extra Trees Classifier</small>
+        </span>
+      </a>
+
+      <button
+        type="button"
+        id="nav-toggle"
+        class="nav-toggle"
+        aria-expanded="false"
+        aria-controls="nav-menu"
+        aria-label="Buka atau tutup menu navigasi"
+      >
+        <span></span><span></span><span></span>
+      </button>
+
+      <div id="nav-menu" class="nav-menu">
+        <ul class="nav-links">
+          <li><a href="#sec-01" class="nav-link" data-section="sec-01">01. Business</a></li>
+          <li><a href="#sec-02" class="nav-link" data-section="sec-02">02. Data</a></li>
+          <li><a href="#sec-03" class="nav-link" data-section="sec-03">03. Preparation</a></li>
+          <li><a href="#sec-04" class="nav-link" data-section="sec-04">04. Modeling</a></li>
+          <li><a href="#sec-08" class="nav-link" data-section="sec-08">08. Deployment</a></li>
+          <li><a href="#sec-09" class="nav-link" data-section="sec-09">09. Kesimpulan</a></li>
+        </ul>
+
+        <button
+          type="button"
+          id="theme-toggle"
+          class="theme-toggle"
+          aria-label="Ubah tema gelap atau terang"
+          title="Ganti Light / Dark Mode"
+        >
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+          <span id="theme-label">Mode Gelap</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-content">
+        <div class="badge-row">
+          <span class="badge badge-primary">Supervised Image Classification</span>
+          <span class="badge badge-secondary">Extra Trees Classifier</span>
+          <span class="badge badge-accent">Laporan Interaktif &amp; Demo</span>
+        </div>
+        <h1>Klasifikasi Kerapihan Sepatu Menggunakan Citra Digital</h1>
+        <p class="hero-subtitle">
+          Pendekatan <em>Computer Vision</em> dan <em>Machine Learning</em> berbasis ekstraksi fitur citra
+          (HOG, histogram warna HSV, tekstur LBP/GLCM) untuk membedakan kondisi sepatu
+          <strong>Rapi</strong> dan <strong>Tidak Rapi</strong> secara otomatis, cepat, dan objektif.
+        </p>
+        <div class="hero-actions">
+          <a href="#sec-08" class="btn btn-primary">Coba Demo Prediksi</a>
+          <a href="#sec-01" class="btn btn-outline">Baca Laporan Lengkap</a>
+        </div>
+      </div>
+
+      <aside class="hero-summary-card" aria-label="Ringkasan Cepat Project">
+        <div class="summary-header">
+          <span>Ringkasan Project</span>
+          <span class="pill-placeholder">[GANTI DENGAN HASIL ASLI]</span>
+        </div>
+        <ul class="summary-list">
+          <li>
+            <span>Objek Klasifikasi</span>
+            <strong>Citra Sepatu (2 Kelas)</strong>
+          </li>
+          <li>
+            <span>Algoritma Utama</span>
+            <strong>ExtraTreesClassifier</strong>
+          </li>
+          <li>
+            <span>Ukuran Dataset</span>
+            <strong id="hero-total-data">200 Citra</strong>
+          </li>
+          <li>
+            <span>Akurasi Evaluasi</span>
+            <strong id="hero-accuracy">84,50%</strong>
+          </li>
+          <li>
+            <span>Skor ROC-AUC</span>
+            <strong id="hero-roc-auc">0,892</strong>
+          </li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <main class="container main-content">
+    <!-- ===================================================================
+         01. BUSINESS UNDERSTANDING & PROBLEM FRAMING
+         =================================================================== -->
+    <section id="sec-01" class="report-section reveal">
+      <div class="section-header">
+        <span class="section-number">01</span>
+        <div>
+          <h2>Business Understanding &amp; Problem Framing</h2>
+          <p>Konteks bisnis, rumusan masalah, tujuan, dan pemetaan masalah klasifikasi citra sepatu.</p>
+        </div>
+      </div>
+
+      <!-- Latar Belakang (Konteks Penggunaan) -->
+      <h3 class="subsection-title">Konteks &amp; Urgensi Bisnis</h3>
+      <div class="card-grid grid-3">
+        <article class="card info-card">
+          <div class="card-icon" aria-hidden="true">🏬</div>
+          <h4>Toko Retail &amp; Rak Display</h4>
+          <p>
+            Menjaga tampilan rak sepatu tetap sejajar dan menarik bagi pelanggan tanpa harus diperiksa
+            secara manual terus-menerus oleh staf toko.
+          </p>
+        </article>
+        <article class="card info-card">
+          <div class="card-icon" aria-hidden="true">🧼</div>
+          <h4>Laundry Sepatu &amp; Quality Control</h4>
+          <p>
+            Memverifikasi hasil akhir pembersihan dan penataan sepatu sebelum diserahkan ke pelanggan
+            (tali rapi, bersih, berpasangan sejajar).
+          </p>
+        </article>
+        <article class="card info-card">
+          <div class="card-icon" aria-hidden="true">🏫</div>
+          <h4>Asrama, Sekolah &amp; Gudang</h4>
+          <p>
+            Mengotomatiskan inspeksi kerapihan rak penyimpanan bersama untuk efisiensi pemantauan
+            kebersihan fasilitas dan audit berkala.
+          </p>
+        </article>
+      </div>
+
+      <!-- Rumusan Masalah, Tujuan, Manfaat -->
+      <h3 class="subsection-title">Rumusan Masalah, Tujuan &amp; Manfaat</h3>
+      <div class="card-grid grid-3">
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">❓</div>
+          <h4>Rumusan Masalah</h4>
+          <ul class="bullet-list">
+            <li>Bagaimana mengekstraksi fitur visual yang membedakan sepatu rapi dan tidak rapi?</li>
+            <li>Bagaimana membangun model <em>Extra Trees</em> dengan generalisasi tinggi pada variasi cahaya?</li>
+            <li>Bagaimana menyajikan hasil klasifikasi dalam antarmuka web yang mudah digunakan?</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">🎯</div>
+          <h4>Tujuan Penelitian</h4>
+          <ul class="bullet-list">
+            <li>Merancang <em>pipeline</em> pra-pemrosesan dan ekstraksi fitur citra sepatu yang konsisten.</li>
+            <li>Melatih dan mengevaluasi algoritma <strong>Extra Trees Classifier</strong> dengan metrik standar.</li>
+            <li>Menyediakan purwarupa dashboard web untuk menguji prediksi pada citra baru.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="card-icon" aria-hidden="true">✨</div>
+          <h4>Manfaat Sistem</h4>
+          <ul class="bullet-list">
+            <li>Mengurangi ketergantungan pada pengecekan manual yang subjektif dan lambat.</li>
+            <li>Memberikan standar penilaian kerapihan yang terukur melalui skor probabilitas.</li>
+            <li>Mudah diintegrasikan ke sistem kamera pemantau atau alur <em>quality control</em>.</li>
+          </ul>
+        </article>
+      </div>
+
+      <!-- Problem Framing -->
+      <h3 class="subsection-title">Problem Framing</h3>
+      <div class="card-grid grid-4">
+        <article class="card framing-card">
+          <span class="framing-label">Tipe Masalah</span>
+          <h4>Supervised Binary Classification</h4>
+          <p>Klasifikasi citra terawasi ke dalam dua kelas diskrit yang saling eksklusif.</p>
+        </article>
+        <article class="card framing-card">
+          <span class="framing-label">Input Sistem</span>
+          <h4>Citra Digital RGB</h4>
+          <p>Foto sepatu atau rak sepatu berformat JPG/JPEG/PNG yang kemudian diekstrak fiturnya.</p>
+        </article>
+        <article class="card framing-card">
+          <span class="framing-label">Output Prediksi</span>
+          <h4>Rapi / Tidak Rapi</h4>
+          <p>Label kelas disertai skor tingkat keyakinan (<em>confidence score</em>) probabilistik.</p>
+        </article>
+        <article class="card framing-card">
+          <span class="framing-label">Metrik Sukses</span>
+          <h4>F1-Score &amp; ROC-AUC</h4>
+          <p>Keseimbangan presisi dan recall antar kelas dengan target F1-Score &ge; 80%.</p>
+        </article>
+      </div>
+
+      <!-- Batasan Masalah & Asumsi -->
+      <div class="card-grid grid-2 mt-md">
+        <article class="card subtle-card">
+          <h4>🚧 Batasan Masalah</h4>
+          <ul class="bullet-list">
+            <li>Klasifikasi hanya mencakup dua kelas: <strong>Rapi</strong> dan <strong>Tidak Rapi</strong>.</li>
+            <li>Pendekatan menggunakan <em>handcrafted features</em> + Extra Trees (bukan deteksi objek multi-label).</li>
+            <li>Pengambilan gambar diasumsikan memperlihatkan sepatu sebagai objek utama dalam frame.</li>
+          </ul>
+        </article>
+        <article class="card subtle-card">
+          <h4>📌 Asumsi Awal</h4>
+          <ul class="bullet-list">
+            <li>Sepatu <strong>Rapi</strong> dicirikan oleh posisi sejajar, tali terikat/tersembunyi, dan permukaan bersih.</li>
+            <li>Sepatu <strong>Tidak Rapi</strong> dicirikan oleh posisi acak/terbalik, tali terlepas, atau tampak kotor.</li>
+            <li>Kualitas kamera cukup jelas tanpa <em>motion blur</em> yang ekstrem.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         02. DATA UNDERSTANDING: EKSPLORASI DATASET
+         =================================================================== -->
+    <section id="sec-02" class="report-section reveal">
+      <div class="section-header">
+        <span class="section-number">02</span>
+        <div>
+          <h2>Data Understanding: Eksplorasi Dataset</h2>
+          <p>Karakteristik dataset, distribusi kelas, sampel visual, serta evaluasi kualitas citra.</p>
+        </div>
+      </div>
+
+      <div class="notice-banner">
+        <span>ℹ️</span>
+        <div>
+          <strong>Catatan Placeholder:</strong> Angka jumlah citra dan statistik di bawah berstatus
+          <code>[GANTI DENGAN HASIL ASLI]</code>. Ubah seluruh nilai secara terpusat di objek
+          <code>REPORT_CONFIG</code> pada file <code>js/charts.js</code>.
+        </div>
+      </div>
+
+      <!-- Deskripsi & Chart Distribusi Kelas -->
+      <div class="split-2col">
+        <article class="card">
+          <h3>Deskripsi &amp; Statistik Dataset</h3>
+          <p class="muted-text">Ringkasan atribut dataset citra sepatu sebelum pemrosesan model.</p>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Atribut Dataset</th>
+                  <th>Keterangan <span class="tag-inline">[GANTI DENGAN HASIL ASLI]</span></th>
+                </tr>
+              </thead>
+              <tbody id="dataset-stats-tbody">
+                <!-- Diisi dinamis oleh js/charts.js -->
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head-flex">
+            <div>
+              <h3>Distribusi Kelas Dataset</h3>
+              <p class="muted-text">Perbandingan jumlah citra Rapi vs Tidak Rapi.</p>
+            </div>
+            <div class="segmented-control" role="group" aria-label="Pilih tipe grafik distribusi">
+              <button type="button" class="seg-btn active" data-dist-chart="doughnut">Donut</button>
+              <button type="button" class="seg-btn" data-dist-chart="bar">Bar</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="classDistributionChart" aria-label="Grafik distribusi kelas dataset"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <!-- Galeri Placeholder Contoh Gambar -->
+      <h3 class="subsection-title">Galeri Contoh Gambar Tiap Kelas</h3>
+      <p class="muted-text mb-sm">
+        Kotak di bawah merupakan placeholder abu-abu. Simpan gambar asli Anda di folder
+        <code>assets/images/</code> dan ganti elemen placeholder bila diperlukan.
+      </p>
+      <div class="card-grid grid-4">
+        <figure class="card gallery-card">
+          <div class="img-placeholder" role="img" aria-label="Placeholder contoh gambar sepatu kelas Rapi 1">
+            <span class="placeholder-badge badge-tidy">Kelas: Rapi</span>
+            <span class="placeholder-icon" aria-hidden="true">🖼️</span>
+            <strong>Placeholder Gambar #1</strong>
+            <small>assets/images/rapi-1.jpg</small>
+          </div>
+          <figcaption>
+            <strong>Rapi — Posisi Sejajar</strong>
+            <span>Sepatu berpasangan sejajar, tali terikat rapi, latar bersih.</span>
+          </figcaption>
+        </figure>
+
+        <figure class="card gallery-card">
+          <div class="img-placeholder" role="img" aria-label="Placeholder contoh gambar sepatu kelas Rapi 2">
+            <span class="placeholder-badge badge-tidy">Kelas: Rapi</span>
+            <span class="placeholder-icon" aria-hidden="true">🖼️</span>
+            <strong>Placeholder Gambar #2</strong>
+            <small>assets/images/rapi-2.jpg</small>
+          </div>
+          <figcaption>
+            <strong>Rapi — Tersusun di Rak</strong>
+            <span>Arah ujung sepatu seragam dan jarak antar pasang teratur.</span>
+          </figcaption>
+        </figure>
+
+        <figure class="card gallery-card">
+          <div class="img-placeholder" role="img" aria-label="Placeholder contoh gambar sepatu kelas Tidak Rapi 1">
+            <span class="placeholder-badge badge-messy">Kelas: Tidak Rapi</span>
+            <span class="placeholder-icon" aria-hidden="true">🖼️</span>
+            <strong>Placeholder Gambar #3</strong>
+            <small>assets/images/tidak-rapi-1.jpg</small>
+          </div>
+          <figcaption>
+            <strong>Tidak Rapi — Posisi Acak</strong>
+            <span>Sepatu berserakan dengan orientasi berbeda dan tali terlepas.</span>
+          </figcaption>
+        </figure>
+
+        <figure class="card gallery-card">
+          <div class="img-placeholder" role="img" aria-label="Placeholder contoh gambar sepatu kelas Tidak Rapi 2">
+            <span class="placeholder-badge badge-messy">Kelas: Tidak Rapi</span>
+            <span class="placeholder-icon" aria-hidden="true">🖼️</span>
+            <strong>Placeholder Gambar #4</strong>
+            <small>assets/images/tidak-rapi-2.jpg</small>
+          </div>
+          <figcaption>
+            <strong>Tidak Rapi — Kotor / Bertumpuk</strong>
+            <span>Sepatu menumpuk tidak beraturan dan tampak kotor pada bagian luar.</span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- Analisis Kualitas Data -->
+      <h3 class="subsection-title">Analisis Kualitas Data</h3>
+      <div class="card-grid grid-3">
+        <article class="card quality-card">
+          <h4>⚖️ Class Imbalance</h4>
+          <p>
+            Rasio kelas relatif seimbang (~50% Rapi vs ~50% Tidak Rapi). Tetap diterapkan
+            <code>stratified split</code> dan <code>class_weight="balanced"</code> sebagai pencegahan bias.
+          </p>
+        </article>
+        <article class="card quality-card">
+          <h4>💡 Variasi Pencahayaan &amp; Sudut</h4>
+          <p>
+            Citra diambil pada kondisi cahaya ruangan berbeda (terang, redup, bayangan) serta sudut
+            atas maupun depan, sehingga dibutuhkan normalisasi dan augmentasi brightness.
+          </p>
+        </article>
+        <article class="card quality-card">
+          <h4>🧹 Background, Noise &amp; Duplikasi</h4>
+          <p>
+            Variasi latar lantai/rak dan potensi foto berulang diatasi dengan pengecekan hash file
+            (deduplikasi) serta ekstraksi fitur bentuk/tekstur yang lebih tahan noise.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         03. DATA PREPARATION
+         =================================================================== -->
+    <section id="sec-03" class="report-section reveal">
+      <div class="section-header">
+        <span class="section-number">03</span>
+        <div>
+          <h2>Data Preparation</h2>
+          <p>Alur transformasi citra mentah menjadi vektor fitur numerik siap latih.</p>
+        </div>
+      </div>
+
+      <!-- Horizontal Stepper Pipeline -->
+      <div class="card">
+        <h3>Pipeline Pra-pemrosesan &amp; Ekstraksi Fitur (Klik Langkah untuk Detail)</h3>
+        <div class="stepper" role="tablist" aria-label="Langkah Data Preparation">
+          <button type="button" class="step-item active" data-step="0" role="tab" aria-selected="true">
+            <span class="step-num">1</span>
+            <span class="step-name">Load Gambar</span>
+          </button>
+          <button type="button" class="step-item" data-step="1" role="tab" aria-selected="false">
+            <span class="step-num">2</span>
+            <span class="step-name">Resize 128×128</span>
+          </button>
+          <button type="button" class="step-item" data-step="2" role="tab" aria-selected="false">
+            <span class="step-num">3</span>
+            <span class="step-name">Normalisasi</span>
+          </button>
+          <button type="button" class="step-item" data-step="3" role="tab" aria-selected="false">
+            <span class="step-num">4</span>
+            <span class="step-name">Augmentasi</span>
+          </button>
+          <button type="button" class="step-item" data-step="4" role="tab" aria-selected="false">
+            <span class="step-num">5</span>
+            <span class="step-name">Ekstraksi Fitur</span>
+          </button>
+          <button type="button" class="step-item" data-step="5" role="tab" aria-selected="false">
+            <span class="step-num">6</span>
+            <span class="step-name">Split 80/20</span>
+          </button>
+          <button type="button" class="step-item" data-step="6" role="tab" aria-selected="false">
+            <span class="step-num">7</span>
+            <span class="step-name">Scaling</span>
+          </button>
+        </div>
+
+        <!-- Panel Detail Stepper -->
+        <div class="step-detail-box" id="step-detail-panel">
+          <div class="step-detail-head">
+            <div>
+              <h4 id="step-detail-title">1. Load Gambar &amp; Konversi Ruang Warna</h4>
+              <p id="step-detail-desc">
+                Membaca file citra dari direktori kelas (Rapi / Tidak Rapi) dan mengonversinya dari
+                format BGR bawaan OpenCV menjadi RGB agar konsisten.
+              </p>
+            </div>
+            <button type="button" class="btn-copy" data-copy-target="step-code-block">
+              📋 Copy Kode
+            </button>
+          </div>
+          <pre class="code-pre"><code id="step-code-block" class="language-python">import cv2
+import numpy as np
+
+# Membaca citra sepatu dan mengonversi BGR -> RGB
+img_bgr = cv2.imread("assets/images/rapi-1.jpg")
+img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+print("Dimensi awal:", img_rgb.shape)</code></pre>
+        </div>
+      </div>
+
+      <!-- Ringkasan Kode Tiap Langkah (untuk pembacaan cepat) -->
+      <details class="card accordion-card mt-md">
+        <summary>📜 Lihat Seluruh Potongan Kode Data Preparation (Langkah 1–7)</summary>
+        <div class="accordion-body">
+          <div class="code-header-mini">
+            <span>Pipeline Lengkap Pra-pemrosesan Citra Sepatu (Python)</span>
+            <button type="button" class="btn-copy" data-copy-target="prep-all-code">📋 Copy Semua</button>
+          </div>
+          <pre class="code-pre"><code id="prep-all-code" class="language-python">import cv2
+import numpy as np
+from skimage.feature import hog, local_binary_pattern
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+# 1. Load & 2. Resize ke 128x128 piksel
+img_rgb = cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2RGB)
+img_resized = cv2.resize(img_rgb, (128, 128), interpolation=cv2.INTER_AREA)
+
+# 3. Normalisasi intensitas piksel ke rentang [0, 1]
+img_norm = img_resized.astype(np.float32) / 255.0
+
+# 4. Augmentasi sederhana (horizontal flip, rotasi kecil, penyesuaian brightness)
+img_flip = cv2.flip(img_resized, 1)
+M = cv2.getRotationMatrix2D((64, 64), angle=10, scale=1.0)
+img_rot = cv2.warpAffine(img_resized, M, (128, 128))
+img_bright = np.clip(img_norm * 1.15, 0.0, 1.0)
+
+# 5. Ekstraksi Fitur (HOG + Histogram HSV + Tekstur LBP)
+gray = cv2.cvtColor(img_resized, cv2.COLOR_RGB2GRAY)
+hog_feat = hog(gray, orientations=9, pixels_per_cell=(16, 16), cells_per_block=(2, 2))
+
+hsv = cv2.cvtColor(img_resized, cv2.COLOR_RGB2HSV)
+hist_h = cv2.calcHist([hsv], [0], None, [16], [0, 180]).flatten()
+hist_h /= (hist_h.sum() + 1e-7)
+
+lbp = local_binary_pattern(gray, P=8, R=1, method="uniform")
+lbp_hist, _ = np.histogram(lbp.ravel(), bins=10, range=(0, 10), density=True)
+
+feature_vector = np.concatenate([hog_feat, hist_h, lbp_hist])
+
+# 6. Train / Test Split (80/20 Stratified) & 7. Feature Scaling
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.20, stratify=y, random_state=42
+)
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)</code></pre>
+        </div>
+      </details>
+
+      <!-- Ilustrasi Sebelum / Sesudah Preprocessing (Interactive Slider) -->
+      <div class="card mt-md">
+        <div class="card-head-flex">
+          <div>
+            <h3>Ilustrasi Sebelum &amp; Sesudah Preprocessing</h3>
+            <p class="muted-text">
+              Geser slider untuk membandingkan citra mentah (variasi cahaya &amp; ukuran asli) dengan
+              citra ternormalisasi 128×128 siap ekstraksi fitur.
+            </p>
+          </div>
+          <span class="badge badge-primary">Interaktif</span>
+        </div>
+
+        <div class="compare-container" id="compare-container">
+          <canvas id="canvas-before" class="compare-canvas" width="760" height="320" aria-label="Ilustrasi citra sebelum preprocessing"></canvas>
+          <div class="compare-overlay" id="compare-overlay">
+            <canvas id="canvas-after" class="compare-canvas" width="760" height="320" aria-label="Ilustrasi citra sesudah preprocessing"></canvas>
+          </div>
+          <div class="compare-divider" id="compare-divider" aria-hidden="true">
+            <span class="compare-handle">⇄</span>
+          </div>
+          <span class="compare-tag tag-left">Sebelum: Mentah &amp; Noise</span>
+          <span class="compare-tag tag-right">Sesudah: Resize 128×128 + Normalisasi</span>
+        </div>
+
+        <div class="compare-slider-row">
+          <label for="prep-slider">Posisi Perbandingan:</label>
+          <input id="prep-slider" type="range" min="5" max="95" value="50" aria-label="Geser perbandingan sebelum dan sesudah preprocessing" />
+          <span id="prep-slider-val">50%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         04. MODELING & EVALUASI: EXTRA TREES
+         =================================================================== -->
+    <section id="sec-04" class="report-section reveal">
+      <div class="section-header">
+        <span class="section-number">04</span>
+        <div>
+          <h2>Modeling &amp; Evaluasi: Extra Trees</h2>
+          <p>Arsitektur algoritma Extremely Randomized Trees, konfigurasi hyperparameter, serta hasil evaluasi.</p>
+        </div>
+      </div>
+
+      <!-- Konsep Extra Trees & Hyperparameter -->
+      <div class="split-2col">
+        <article class="card">
+          <h3>Konsep Extra Trees Classifier</h3>
+          <p>
+            <strong>Extra Trees</strong> (<em>Extremely Randomized Trees</em>) adalah metode <em>ensemble</em>
+            berbasis banyak pohon keputusan yang bekerja mirip <em>Random Forest</em>, tetapi dengan dua
+            perbedaan utama yang membuatnya unggul pada fitur ekstraksi citra:
+          </p>
+          <ul class="bullet-list mt-sm">
+            <li>
+              <strong>Pemilihan Split Acak:</strong> Alih-alih mencari ambang batas terbaik secara menyeluruh,
+              Extra Trees memilih titik pemisah (<em>threshold</em>) secara acak untuk setiap kandidat fitur.
+            </li>
+            <li>
+              <strong>Tanpa Bootstrap Default:</strong> Menggunakan seluruh data latih (<code>bootstrap=False</code>)
+              sehingga mengurangi bias sekaligus menekan variansi prediksi lewat pengacakan split.
+            </li>
+            <li>
+              <strong>Komputasi Lebih Cepat:</strong> Waktu pelatihan lebih singkat dan tahan terhadap fitur
+              berdimensi tinggi seperti vektor HOG + LBP + HSV.
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-head-flex">
+            <h3>Konfigurasi Hyperparameter</h3>
+            <span class="pill-placeholder">[GANTI DENGAN HASIL ASLI]</span>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Hyperparameter</th>
+                  <th>Nilai</th>
+                  <th>Fungsi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>n_estimators</code></td>
+                  <td><code>300</code></td>
+                  <td>Jumlah pohon keputusan dalam ensemble</td>
+                </tr>
+                <tr>
+                  <td><code>max_depth</code></td>
+                  <td><code>None</code> (atau <code>20</code>)</td>
+                  <td>Kedalaman maksimum tiap pohon</td>
+                </tr>
+                <tr>
+                  <td><code>min_samples_split</code></td>
+                  <td><code>2</code></td>
+                  <td>Minimum sampel untuk memecah node</td>
+                </tr>
+                <tr>
+                  <td><code>max_features</code></td>
+                  <td><code>"sqrt"</code></td>
+                  <td>Jumlah fitur acak yang dicek per split</td>
+                </tr>
+                <tr>
+                  <td><code>random_state</code></td>
+                  <td><code>42</code></td>
+                  <td>Seed acak agar eksperimen reprodusibel</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <!-- Kode Python Training & Evaluasi -->
+      <article class="card mt-md">
+        <div class="card-head-flex">
+          <h3>Kode Training &amp; Evaluasi Model (Scikit-Learn)</h3>
+          <button type="button" class="btn-copy" data-copy-target="train-eval-code">📋 Copy Kode</button>
+        </div>
+        <pre class="code-pre"><code id="train-eval-code" class="language-python">from sklearn.ensemble import ExtraTreesClassifier
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score,
+    f1_score, roc_auc_score, confusion_matrix, classification_report
+)
+
+# Inisialisasi model Extra Trees Classifier
+model = ExtraTreesClassifier(
+    n_estimators=300,
+    max_depth=None,
+    min_samples_split=2,
+    max_features="sqrt",
+    class_weight="balanced",
+    random_state=42,
+    n_jobs=-1
+)
+
+# Pelatihan & Prediksi
+model.fit(X_train_scaled, y_train)
+y_pred = model.predict(X_test_scaled)
+y_prob = model.predict_proba(X_test_scaled)[:, 1]
+
+# Evaluasi Metrik Utama
+print(f"Accuracy  : {accuracy_score(y_test, y_pred):.4f}")
+print(f"Precision : {precision_score(y_test, y_pred, average='macro'):.4f}")
+print(f"Recall    : {recall_score(y_test, y_pred, average='macro'):.4f}")
+print(f"F1-Score  : {f1_score(y_test, y_pred, average='macro'):.4f}")
+print(f"ROC-AUC   : {roc_auc_score(y_test, y_prob):.4f}")
+print("Confusion Matrix:\n", confusion_matrix(y_test, y_pred))</code></pre>
+      </article>
+
+      <!-- 5 Metric Cards -->
+      <div class="card-head-flex mt-lg">
+        <h3 class="subsection-title no-margin">Hasil Evaluasi Utama</h3>
+        <span class="pill-placeholder">[GANTI DENGAN HASIL ASLI]</span>
+      </div>
+      <div class="metrics-grid" id="eval-metric-cards">
+        <!-- Diisi oleh js/charts.js -->
+      </div>
+
+      <!-- Confusion Matrix & ROC Curve -->
+      <div class="split-2col mt-md">
+        <article class="card">
+          <div class="card-head-flex">
+            <div>
+              <h3>Confusion Matrix</h3>
+              <p class="muted-text">Arahkan kursor ke sel untuk melihat detail prediksi.</p>
+            </div>
+            <span class="pill-placeholder">[GANTI DENGAN HASIL ASLI]</span>
+          </div>
+          <div id="confusion-matrix-container" class="cm-container">
+            <!-- Dibangun oleh js/charts.js -->
+          </div>
+          <p id="cm-hover-caption" class="cm-hover-caption">
+            Arahkan kursor pada sel matriks untuk membaca interpretasi TP/TN/FP/FN.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="card-head-flex">
+            <div>
+              <h3>Kurva ROC (Receiver Operating Characteristic)</h3>
+              <p class="muted-text">Trade-off True Positive Rate vs False Positive Rate.</p>
+            </div>
+            <span class="pill-placeholder">[GANTI DENGAN HASIL ASLI]</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="rocCurveChart" aria-label="Grafik Kurva ROC model Extra Trees"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <!-- Feature Importance & Perbandingan Baseline -->
+      <div class="split-2col mt-md">
+        <article class="card">
+          <div class="card-head-flex">
+            <div>
+              <h3>Feature Importance Teratas</h3>
+              <p class="muted-text">Kontribusi fitur citra dalam keputusan Extra Trees.</p>
+            </div>
+            <span class="pill-placeholder">[GANTI DENGAN HASIL ASLI]</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="featureImportanceChart" aria-label="Grafik Feature Importance"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head-flex">
+            <div>
+              <h3>Perbandingan dengan Model Baseline</h3>
+              <p class="muted-text">Benchmark terhadap classifier lain pada dataset yang sama.</p>
+            </div>
+            <span class="pill-placeholder">[GANTI DENGAN HASIL ASLI]</span>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Accuracy</th>
+                  <th>F1-Score</th>
+                  <th>ROC-AUC</th>
+                </tr>
+              </thead>
+              <tbody id="baseline-comparison-tbody">
+                <!-- Diisi oleh js/charts.js -->
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <!-- Analisis Error -->
+      <h3 class="subsection-title">Analisis Error (Kesalahan Prediksi)</h3>
+      <div class="card-grid grid-3">
+        <article class="card error-card">
+          <span class="error-tag">False Positive (Tidak Rapi &rarr; Rapi)</span>
+          <h4>Pencahayaan Terlalu Gelap</h4>
+          <p>
+            Sepatu berwarna gelap di bawah bayangan kuat kehilangan detail tepi tali yang lepas,
+            sehingga fitur tekstur tampak seragam seperti susunan rapi.
+          </p>
+        </article>
+        <article class="card error-card">
+          <span class="error-tag">False Negative (Rapi &rarr; Tidak Rapi)</span>
+          <h4>Latar Belakang Bermotif Ramai</h4>
+          <p>
+            Ubin bercorak kontras atau karpet bermotif menghasilkan banyak garis tepi pada HOG/Canny,
+            membuat model salah mengartikan keramaian latar sebagai sepatu berantakan.
+          </p>
+        </article>
+        <article class="card error-card">
+          <span class="error-tag">Ambiguitas Sudut Kamera</span>
+          <h4>Pengambilan Terlalu Miring / Dekat</h4>
+          <p>
+            Foto yang hanya memotret sebagian sepatu atau sudut ekstrem mengaburkan pola simetri
+            antar-pasangan sepatu pada fitur spasial.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         08. DEPLOYMENT: APLIKASI WEB DASHBOARD
+         =================================================================== -->
+    <section id="sec-08" class="report-section reveal">
+      <div class="section-header">
+        <span class="section-number">08</span>
+        <div>
+          <h2>Deployment: Aplikasi Web Dashboard</h2>
+          <p>Simulasi interaktif klasifikasi gambar sepatu langsung di browser serta rancangan arsitektur produksi.</p>
+        </div>
+      </div>
+
+      <div class="demo-banner">
+        <span class="demo-pill">Mode Demo (Simulasi)</span>
+        <p>
+          Web statis ini berjalan 100% di browser tanpa server backend. Prediksi di bawah menggunakan
+          fungsi simulasi di <code>js/predict.js</code> yang menganalisis statistik piksel/tepi kanvas
+          sebagai placeholder; tersedia komentar jelas untuk menyambungkannya ke API model Extra Trees asli.
+        </p>
+      </div>
+
+      <!-- Dashboard Demo Prediksi -->
+      <div class="split-2col mt-md">
+        <!-- Panel Upload & Preview -->
+        <article class="card">
+          <h3>1. Unggah Gambar Sepatu</h3>
+          <div
+            id="drop-zone"
+            class="drop-zone"
+            tabindex="0"
+            role="button"
+            aria-label="Seret dan lepas gambar sepatu di sini atau klik untuk memilih file"
+          >
+            <input
+              type="file"
+              id="file-input"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+            />
+            <div class="drop-icon" aria-hidden="true">📤</div>
+            <strong>Seret &amp; lepas foto sepatu di sini</strong>
+            <span>atau klik untuk memilih file (JPG, PNG, WEBP)</span>
+          </div>
+
+          <div id="preview-wrapper" class="preview-wrapper hidden">
+            <img id="preview-image" alt="Pratinjau gambar sepatu yang diunggah" />
+            <div class="preview-meta">
+              <span id="preview-filename">-</span>
+              <button type="button" id="btn-reset-upload" class="btn-link">Ganti Gambar</button>
+            </div>
+          </div>
+
+          <div id="upload-error" class="inline-alert hidden" role="alert"></div>
+
+          <button type="button" id="btn-predict" class="btn btn-primary btn-full mt-sm" disabled>
+            🚀 Prediksi Kerapihan Sepatu
+          </button>
+        </article>
+
+        <!-- Panel Hasil Prediksi -->
+        <article class="card">
+          <div class="card-head-flex">
+            <h3>2. Hasil Klasifikasi</h3>
+            <span class="demo-pill-sm">Mode Demo (Simulasi)</span>
+          </div>
+
+          <div id="result-empty" class="result-empty">
+            <div class="empty-emoji" aria-hidden="true">👟</div>
+            <strong>Belum Ada Prediksi</strong>
+            <p>Unggah gambar sepatu di panel kiri lalu klik tombol <strong>Prediksi</strong>.</p>
+          </div>
+
+          <div id="result-loading" class="result-empty hidden">
+            <div class="spinner" aria-hidden="true"></div>
+            <strong>Menganalisis Citra…</strong>
+            <p>Menghitung simulasi fitur warna, kontras, dan kepadatan tepi.</p>
+          </div>
+
+          <div id="result-content" class="hidden">
+            <div id="result-box" class="result-box">
+              <span id="result-icon" class="result-emoji" aria-hidden="true">✅</span>
+              <small class="result-subtitle">PREDIKSI SIMULASI</small>
+              <h4 id="result-label">Rapi</h4>
+              <p id="result-explanation"></p>
+            </div>
+
+            <div class="confidence-block">
+              <div class="confidence-head">
+                <span>Tingkat Keyakinan (Confidence)</span>
+                <strong id="confidence-value">0%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="confidence-bar" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="prob-mini-grid">
+              <div class="prob-mini-card">
+                <span>Prob. Rapi</span>
+                <strong id="prob-tidy">0%</strong>
+              </div>
+              <div class="prob-mini-card">
+                <span>Prob. Tidak Rapi</span>
+                <strong id="prob-messy">0%</strong>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Riwayat Prediksi (Memori JS) & Ringkasan Statistik -->
+      <article class="card mt-md">
+        <div class="card-head-flex">
+          <div>
+            <h3>Riwayat Prediksi Sesi (Memori JavaScript)</h3>
+            <p class="muted-text">Tersimpan sementara di memori selama halaman terbuka (tanpa localStorage).</p>
+          </div>
+          <button type="button" id="btn-clear-history" class="btn btn-outline-sm">
+            🗑️ Hapus Riwayat
+          </button>
+        </div>
+
+        <div class="stats-strip" id="history-stats">
+          <div class="stat-pill"><span>Total Uji</span><strong id="stat-total">0</strong></div>
+          <div class="stat-pill"><span>Rapi</span><strong id="stat-tidy">0</strong></div>
+          <div class="stat-pill"><span>Tidak Rapi</span><strong id="stat-messy">0</strong></div>
+          <div class="stat-pill"><span>Rata-rata Confidence</span><strong id="stat-avg-conf">0%</strong></div>
+        </div>
+
+        <div class="table-wrapper mt-sm">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Nama File</th>
+                <th>Hasil Label</th>
+                <th>Confidence</th>
+                <th>Waktu</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr>
+                <td colspan="5" class="table-empty">Belum ada riwayat prediksi pada sesi ini.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Arsitektur Deployment & Opsi Hosting -->
+      <div class="card mt-md">
+        <h3>Arsitektur Deployment &amp; Opsi Hosting</h3>
+        <div class="arch-flow" aria-label="Diagram Arsitektur Deployment">
+          <div class="arch-node">
+            <span aria-hidden="true">🌐</span>
+            <strong>Browser / Klien</strong>
+            <small>Upload foto sepatu</small>
+          </div>
+          <span class="arch-arrow" aria-hidden="true">&rarr;</span>
+          <div class="arch-node">
+            <span aria-hidden="true">🔌</span>
+            <strong>REST API / Server</strong>
+            <small>FastAPI / Flask / Streamlit</small>
+          </div>
+          <span class="arch-arrow" aria-hidden="true">&rarr;</span>
+          <div class="arch-node">
+            <span aria-hidden="true">🌲</span>
+            <strong>Model Extra Trees</strong>
+            <small>Ekstraksi fitur + .joblib</small>
+          </div>
+          <span class="arch-arrow" aria-hidden="true">&rarr;</span>
+          <div class="arch-node">
+            <span aria-hidden="true">📊</span>
+            <strong>Hasil JSON / UI</strong>
+            <small>Label &amp; Confidence</small>
+          </div>
+        </div>
+
+        <div class="card-grid grid-4 mt-md">
+          <div class="hosting-card">
+            <h4>Streamlit Cloud</h4>
+            <p>Cepat untuk prototipe ML Python interaktif langsung dari repository GitHub.</p>
+          </div>
+          <div class="hosting-card">
+            <h4>Flask / FastAPI + Render</h4>
+            <p>Cocok bila ingin memisahkan backend API prediksi dengan frontend statis.</p>
+          </div>
+          <div class="hosting-card">
+            <h4>Hugging Face Spaces</h4>
+            <p>Mendukung Docker, Streamlit, maupun Gradio dengan gratis tier untuk demo ML.</p>
+          </div>
+          <div class="hosting-card">
+            <h4>GitHub Pages</h4>
+            <p>Ideal untuk menghosting laporan web statis HTML/CSS/JS ini secara gratis.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         09. KESIMPULAN & REKOMENDASI ILMIAH
+         =================================================================== -->
+    <section id="sec-09" class="report-section reveal">
+      <div class="section-header">
+        <span class="section-number">09</span>
+        <div>
+          <h2>Kesimpulan &amp; Rekomendasi Ilmiah</h2>
+          <p>Ringkasan temuan penelitian, keterbatasan, serta arah pengembangan lanjutan.</p>
+        </div>
+      </div>
+
+      <div class="card-grid grid-2">
+        <article class="card">
+          <h3>✅ Kesimpulan</h3>
+          <ul class="bullet-list">
+            <li>
+              <em>Pipeline</em> klasifikasi citra sepatu berbasis ekstraksi fitur (HOG, histogram warna HSV,
+              dan tekstur LBP/GLCM) mampu membedakan kelas <strong>Rapi</strong> dan <strong>Tidak Rapi</strong>
+              secara terstruktur.
+            </li>
+            <li>
+              Algoritma <strong>Extra Trees Classifier</strong> memberikan keseimbangan performa dan kecepatan
+              pelatihan yang baik dengan nilai evaluasi placeholder sebesar <code>84,50%</code> akurasi dan
+              <code>0,892</code> ROC-AUC <span class="tag-inline">[GANTI DENGAN HASIL ASLI]</span>.
+            </li>
+            <li>
+              Purwarupa antarmuka web dashboard siap dikembangkan menjadi sistem pemantauan kerapihan
+              otomatis berbasis kamera maupun unggahan pengguna.
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>⚠️ Keterbatasan Penelitian</h3>
+          <ul class="bullet-list">
+            <li>Jumlah dan keragaman citra dataset masih terbatas pada beberapa latar dan jenis sepatu.</li>
+            <li>Fitur <em>handcrafted</em> sensitif terhadap perubahan pencahayaan ekstrem dan latar ramai.</li>
+            <li>Model belum mendeteksi koordinat lokasi masing-masing pasang sepatu (<em>bounding box</em>).</li>
+          </ul>
+        </article>
+      </div>
+
+      <h3 class="subsection-title">Rekomendasi Pengembangan Lanjutan</h3>
+      <div class="card-grid grid-3">
+        <article class="card">
+          <h4>📸 Perluasan Dataset &amp; Augmentasi</h4>
+          <p>
+            Menambah ribuan citra dari berbagai jenis sepatu (sneakers, pantofel, sandal), latar ruangan,
+            serta sudut kamera untuk meningkatkan ketahanan generalisasi model.
+          </p>
+        </article>
+        <article class="card">
+          <h4>🧠 Deep Learning &amp; Explainability</h4>
+          <p>
+            Membandingkan Extra Trees dengan arsitektur CNN <em>transfer learning</em> (MobileNetV3 / ResNet)
+            dan menambahkan interpretasi visual seperti <strong>SHAP</strong> atau <strong>Grad-CAM</strong>.
+          </p>
+        </article>
+        <article class="card">
+          <h4>🎯 Tuning &amp; Deteksi Objek Awal</h4>
+          <p>
+            Melakukan optimasi hyperparameter terstruktur menggunakan <strong>GridSearchCV</strong> atau
+            <strong>Optuna</strong>, serta menambahkan tahap awal deteksi objek sepatu (YOLO) sebelum klasifikasi.
+          </p>
+        </article>
+      </div>
+
+      <article class="card mt-md">
+        <h3>📚 Daftar Pustaka (Placeholder Format Singkat)</h3>
+        <ol class="ref-list">
+          <li>[1] P. Geurts, D. Ernst, and L. Wehenkel, "Extremely randomized trees," <em>Machine Learning</em>, vol. 63, no. 1, pp. 3–42, 2006.</li>
+          <li>[2] N. Dalal and B. Triggs, "Histograms of oriented gradients for human detection," in <em>Proc. IEEE CVPR</em>, 2005, pp. 886–893.</li>
+          <li>[3] T. Ojala, M. Pietikainen, and T. Maenpaa, "Multiresolution gray-scale and rotation invariant texture classification with local binary patterns," <em>IEEE TPAMI</em>, vol. 24, no. 7, pp. 971–987, 2002.</li>
+          <li>[4] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," <em>JMLR</em>, vol. 12, pp. 2825–2830, 2011.</li>
+          <li>[5] [GANTI DENGAN REFERENSI TAMBAHAN ANDA SESUAI PENELITIAN TERKAIT]</li>
+        </ol>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>Klasifikasi Kerapihan Sepatu (Extra Trees)</strong> — Laporan Interaktif &amp; Demo Web Statis
+      </p>
+      <a href="#top" class="btn-link">Kembali ke Atas &uarr;</a>
+    </div>
+  </footer>
+
+  <!-- Library Eksternal via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+
+  <!-- Script Aplikasi -->
+  <script src="js/charts.js"></script>
+  <script src="js/predict.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
