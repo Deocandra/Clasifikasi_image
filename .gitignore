@@ -26,3 +26,8 @@ book/_build/
 data/raw/
 dataset/
 dataset_grayscale/
+
+# Folder paper, jurnal referensi, dan template tidak ikut di-push
+paper/
+Jurnal referensi.pdf
+template-eltikom-rev-31-jan 2026.docx
