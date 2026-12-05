@@ -11,10 +11,10 @@ Alur arsitektur deployment dari masukan gambar (Upload, Webcam, atau ESP32-CAM) 
 :::
 
 Alur eksekusi sistem:
-1. **Lapisan Masukan (*Client / Edge*):** Pengguna mengunggah foto melalui browser, mengambil gambar via webcam, atau menarik *snapshot* WiFi dari modul **ESP32-CAM** (`http://<IP_ESP32>/capture`).
+1. **Lapisan Masukan (*Client / Edge*):** Pengguna mengunggah foto melalui browser, mengambil gambar via webcam, atau terhubung ke modul **ESP32-CAM (`ShoeSense-CAM`)** via endpoint `http://192.168.4.1/capture` (mendukung *discovery* UDP port `4210`, pengecekan `/status`, serta kontrol indikator `/led?state=on|off`).
 2. **Lapisan Aplikasi Web (`app.py` & `ui_components.py`):** Streamlit berjalan di dalam kontainer Docker pada port `8081`, memuat model sekali menggunakan `@st.cache_resource`.
 3. **Lapisan Inferensi (`src/image_features.py` + `models/extra_trees.joblib`):** Citra diekstraksi menjadi 42 fitur lalu diprediksi oleh *Extra Trees Classifier*.
-4. **Lapisan Output:** Menampilkan label (**Rapi** / **Tidak Rapi**), *confidence gauge*, grafik probabilitas, diagnostik 3 panel (RGB, *Grayscale*, *Canny*), rincian 42 fitur, dan tabel riwayat yang dapat diunduh sebagai CSV.
+4. **Lapisan Output & Umpan Balik ESP32:** Menampilkan label (**Rapi** / **Tidak Rapi**), *confidence gauge*, grafik probabilitas, diagnostik 3 panel, tabel riwayat CSV, serta menyalakan LED ESP32 apabila terdeteksi **Tidak Rapi**.
 
 ## Tangkapan Layar & Tautan Aplikasi Streamlit
 
