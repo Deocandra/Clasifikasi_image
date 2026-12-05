@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import socket
 import sys
 import urllib.error
 import urllib.parse
@@ -180,8 +181,26 @@ def format_display_label(raw_label: str) -> str:
     return APP_CONFIG["label_display_map"].get(raw_label.lower(), raw_label.capitalize())
 
 
+def normalize_esp32_base_url(raw_url: str) -> str:
+    """Menormalisasi alamat IP/URL ESP32-CAM menjadi base URL tanpa path endpoint."""
+    cleaned = raw_url.strip()
+    if not cleaned:
+        cleaned = "http://192.168.4.1"
+    if not cleaned.startswith(("http://", "https://")):
+        cleaned = f"http://{cleaned}"
+    parsed = urllib.parse.urlsplit(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError("Format URL tidak valid. Contoh: http://192.168.4.1")
+    path = parsed.path.rstrip("/")
+    for suffix in ("/capture", "/status", "/led", "/stream"):
+        if path.endswith(suffix):
+            path = path[: -len(suffix)]
+            break
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
+
+
 def normalize_esp32_url(raw_url: str) -> str:
-    """Menormalisasi alamat IP/URL ESP32-CAM ke endpoint snapshot HTTP."""
+    """Menormalisasi alamat IP/URL ESP32-CAM ke endpoint snapshot HTTP (/capture)."""
     cleaned = raw_url.strip()
     if not cleaned:
         raise ValueError("Alamat IP atau URL ESP32-CAM tidak boleh kosong.")
@@ -189,9 +208,78 @@ def normalize_esp32_url(raw_url: str) -> str:
         cleaned = f"http://{cleaned}"
     parsed = urllib.parse.urlsplit(cleaned)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValueError("Format URL tidak valid. Contoh: http://192.168.1.50/capture")
+        raise ValueError("Format URL tidak valid. Contoh: http://192.168.4.1")
     path = parsed.path if parsed.path not in ("", "/") else "/capture"
     return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, path, parsed.query, ""))
+
+
+def check_esp32_status(raw_url: str, timeout: float = 2.0) -> dict[str, Any] | None:
+    """Mengambil JSON status kamera dari endpoint GET {ESP32_URL}/status."""
+    try:
+        base_url = normalize_esp32_base_url(raw_url)
+        req = urllib.request.Request(
+            f"{base_url}/status",
+            headers={"User-Agent": "Streamlit-ShoeSense-Client/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = resp.read(65536).decode("utf-8", errors="ignore")
+            data = json.loads(payload)
+            if isinstance(data, dict):
+                data.setdefault("base_url", base_url)
+                return data
+    except Exception:
+        return None
+    return None
+
+
+def discover_esp32_cam(udp_port: int = 4210, timeout: float = 1.5) -> tuple[str | None, dict[str, Any] | None]:
+    """Mencari ESP32-CAM otomatis via UDP Broadcast port 4210 ('SHOESENSE_DISCOVER')
+    lalu fallback cek http://192.168.4.1 dan http://shoesense-cam.local.
+    """
+    # 1. UDP Broadcast discovery (port 4210)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sock.settimeout(timeout)
+            sock.sendto(b"SHOESENSE_DISCOVER", ("255.255.255.255", udp_port))
+            raw_reply, addr = sock.recvfrom(4096)
+            text_reply = raw_reply.decode("utf-8", errors="ignore").strip()
+            info: dict[str, Any] = {}
+            try:
+                parsed_json = json.loads(text_reply)
+                if isinstance(parsed_json, dict):
+                    info = parsed_json
+            except json.JSONDecodeError:
+                pass
+            found_ip = str(info.get("ip") or addr[0]).strip()
+            if found_ip:
+                base_url = normalize_esp32_base_url(found_ip)
+                status_data = check_esp32_status(base_url, timeout=1.5) or info
+                return base_url, status_data
+    except OSError:
+        pass
+
+    # 2. Fallback cek alamat AP default & hostname mDNS
+    for candidate in ("http://192.168.4.1", "http://shoesense-cam.local"):
+        status_data = check_esp32_status(candidate, timeout=1.5)
+        if status_data is not None:
+            return candidate, status_data
+
+    return None, None
+
+
+def set_esp32_led(raw_url: str, state_on: bool, timeout: float = 2.0) -> tuple[bool, str]:
+    """Mengontrol LED indikator merah ESP32-CAM via GET {ESP32_URL}/led?state=on|off."""
+    state_str = "on" if state_on else "off"
+    try:
+        base_url = normalize_esp32_base_url(raw_url)
+        led_url = f"{base_url}/led?state={state_str}"
+        req = urllib.request.Request(led_url, headers={"User-Agent": "Streamlit-ShoeSense-Client/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            resp.read(1024)
+        return True, f"LED ESP32 diatur ke `{state_str.upper()}` (`{led_url}`)"
+    except Exception as exc:
+        return False, f"Gagal mengirim sinyal LED `{state_str}` ke ESP32: {exc}"
 
 
 def _extract_jpeg_from_mjpeg_stream(resp, max_bytes: int = 2 * 1024 * 1024) -> bytes:
@@ -406,36 +494,122 @@ with tab_prediksi:
                         st.error(f"Gagal memproses foto webcam: {exc}")
 
             else:
+                st.session_state.setdefault("esp32_url_widget", "http://192.168.4.1")
+                st.session_state.setdefault("esp32_auto_led", True)
+
                 esp32_url_input = st.text_input(
-                    "Alamat IP / URL Snapshot ESP32-CAM",
-                    value=st.session_state.get("esp32_url_input", "http://192.168.1.50/capture"),
-                    help="Masukkan IP ESP32-CAM (otomatis ke /capture) atau URL lengkap.",
+                    "Alamat URL ESP32-CAM (ShoeSense-CAM)",
+                    key="esp32_url_widget",
+                    help="Default Hotspot AP: http://192.168.4.1 | Hostname WiFi kelas: http://shoesense-cam.local",
                 )
-                st.session_state["esp32_url_input"] = esp32_url_input
+                auto_led_enabled = st.checkbox(
+                    "Aktifkan LED indikator otomatis (NYALA jika Tidak Rapi, MATI jika Rapi)",
+                    key="esp32_auto_led",
+                )
                 st.caption(
-                    "Pastikan ESP32-CAM dan server berada pada jaringan WiFi/LAN yang sama."
+                    "📡 Konek ke WiFi **ShoeSense-CAM** (password: `shoesense`) atau klik **Cari Otomatis** "
+                    "jika berada di WiFi kelas yang sama (UDP port `4210`)."
                 )
 
-                col_e1, col_e2 = st.columns([2, 1])
+                col_disc1, col_disc2 = st.columns(2)
+                with col_disc1:
+                    discover_clicked = st.button("🔍 Cari Otomatis", key="btn_esp32_discover", use_container_width=True)
+                with col_disc2:
+                    status_clicked = st.button("📶 Cek Status", key="btn_esp32_status", use_container_width=True)
+
+                if discover_clicked:
+                    with st.spinner("Mencari ESP32-CAM (UDP 4210, 192.168.4.1, shoesense-cam.local)…"):
+                        found_url, status_info = discover_esp32_cam()
+                    if found_url:
+                        st.session_state["esp32_url_widget"] = found_url
+                        st.session_state["esp32_status_info"] = status_info
+                        st.session_state["esp32_discover_msg"] = f"ESP32-CAM ditemukan di `{found_url}`"
+                        st.rerun()
+                    else:
+                        st.session_state.pop("esp32_discover_msg", None)
+                        st.warning(
+                            "ESP32-CAM tidak ditemukan otomatis. Pastikan laptop terhubung ke WiFi "
+                            "`ShoeSense-CAM` (`http://192.168.4.1`) atau berada di WiFi 2.4 GHz yang sama."
+                        )
+
+                if st.session_state.get("esp32_discover_msg"):
+                    st.success(st.session_state["esp32_discover_msg"])
+
+                if status_clicked:
+                    with st.spinner("Memeriksa status kamera ESP32-CAM…"):
+                        status_info = check_esp32_status(esp32_url_input)
+                    if status_info is not None:
+                        st.session_state["esp32_status_info"] = status_info
+                    else:
+                        st.session_state.pop("esp32_status_info", None)
+                        st.error("Tidak dapat menjangkau endpoint `/status` pada URL tersebut.")
+
+                if st.session_state.get("esp32_status_info"):
+                    info = st.session_state["esp32_status_info"]
+                    st.info(
+                        f"**Status ESP32:** `device_id={info.get('device_id', '-')}` • "
+                        f"`camera_ready={info.get('camera_ready', '-')}` • "
+                        f"`ip={info.get('ip', '-')}` • `rssi={info.get('rssi', '-')} dBm`"
+                    )
+
+                capture_predict_clicked = st.button(
+                    "📸 Ambil Foto & Prediksi dari ESP32",
+                    key="btn_esp32_capture_predict",
+                    use_container_width=True,
+                )
+                col_e1, col_e2 = st.columns(2)
                 with col_e1:
-                    capture_clicked = st.button("📸 Ambil Foto ESP32", key="btn_esp32_capture", use_container_width=True)
+                    capture_only_clicked = st.button("📷 Ambil Foto Saja", key="btn_esp32_capture", use_container_width=True)
                 with col_e2:
                     if st.button("🗑️ Reset", key="btn_esp32_reset", use_container_width=True):
                         st.session_state.pop("esp32_image", None)
                         st.session_state.pop("esp32_resolved_url", None)
+                        st.session_state.pop("esp32_led_feedback", None)
 
-                if capture_clicked:
+                if capture_predict_clicked or capture_only_clicked:
                     try:
-                        with st.spinner("Menghubungi ESP32-CAM dan mengambil gambar…"):
+                        with st.spinner("Mengambil foto JPEG dari ESP32-CAM (`/capture`)…"):
                             pil_img, resolved_url = fetch_esp32_image(esp32_url_input)
-                        st.session_state["esp32_image"] = pil_to_rgb(pil_img)
+                        captured_rgb = pil_to_rgb(pil_img)
+                        st.session_state["esp32_image"] = captured_rgb
                         st.session_state["esp32_resolved_url"] = resolved_url
-                        st.success(f"Berhasil mengambil gambar dari `{resolved_url}`")
+                        st.success(f"Foto berhasil diambil dari `{resolved_url}`")
+
+                        if capture_predict_clicked:
+                            with st.spinner("Menjalankan model Extra Trees pada foto ESP32-CAM…"):
+                                result = predict_image_tidiness(
+                                    captured_rgb,
+                                    model_obj,
+                                    metrics_obj,
+                                    resolved_url,
+                                )
+                            st.session_state["last_prediction"] = result
+                            st.session_state["prediction_history"].insert(
+                                0,
+                                {
+                                    "Nama File / Sumber": result["source_name"],
+                                    "Label": result["display_label"],
+                                    "Confidence (%)": round(result["confidence_pct"], 2),
+                                    "Waktu": result["timestamp"],
+                                },
+                            )
+                            if auto_led_enabled:
+                                led_ok, led_msg = set_esp32_led(esp32_url_input, state_on=not result["is_tidy"])
+                                st.session_state["esp32_led_feedback"] = (led_ok, led_msg)
+                            else:
+                                st.session_state.pop("esp32_led_feedback", None)
                     except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
                         st.error(
                             f"Gagal terhubung ke ESP32-CAM: {exc}. "
-                            "Periksa IP/URL dan pastikan firmware CameraWebServer aktif."
+                            "Pastikan WiFi laptop terhubung ke `ShoeSense-CAM` dan URL `http://192.168.4.1` dapat diakses."
                         )
+
+                if st.session_state.get("esp32_led_feedback"):
+                    led_ok, led_msg = st.session_state["esp32_led_feedback"]
+                    if led_ok:
+                        st.caption(f"💡 {led_msg}")
+                    else:
+                        st.warning(led_msg)
 
                 if "esp32_image" in st.session_state:
                     image_rgb_input = st.session_state["esp32_image"]
@@ -469,6 +643,12 @@ with tab_prediksi:
                             "Waktu": result["timestamp"],
                         },
                     )
+                    if input_mode == "Kamera ESP32-CAM (WiFi/IP)" and st.session_state.get("esp32_auto_led", True):
+                        led_ok, led_msg = set_esp32_led(
+                            st.session_state.get("esp32_url_widget", "http://192.168.4.1"),
+                            state_on=not result["is_tidy"],
+                        )
+                        st.session_state["esp32_led_feedback"] = (led_ok, led_msg)
             else:
                 render_empty_state(
                     "Belum Ada Gambar Dipilih",
@@ -719,7 +899,7 @@ with tab_panduan:
             2. Pilih sumber gambar:
                - **Upload Gambar**: seret & lepas file `.jpg`, `.jpeg`, atau `.png`.
                - **Ambil Foto via Webcam**: gunakan kamera perangkat Anda langsung dari browser.
-               - **Kamera ESP32-CAM (WiFi/IP)**: masukkan IP modul ESP32-CAM (misalnya `192.168.1.50` atau `http://192.168.1.50/capture`) pada jaringan WiFi yang sama lalu klik **Ambil Foto ESP32**.
+               - **Kamera ESP32-CAM (WiFi/IP)**: sambungkan WiFi laptop ke **ShoeSense-CAM** (password: `shoesense`), gunakan URL default `http://192.168.4.1` (atau klik **Cari Otomatis** bila memakai WiFi kelas / `http://shoesense-cam.local`), lalu klik **Ambil Foto & Prediksi dari ESP32**. LED indikator merah di ESP32 otomatis menyala jika hasil **Tidak Rapi**.
             3. Tekan tombol **🚀 Prediksi Kerapihan Sepatu**.
             4. Amati kartu hasil (**Rapi** / **Tidak Rapi**), grafik *Confidence*, probabilitas kelas, dan unduh tabel riwayat prediksi dalam format CSV bila diperlukan.
             """
