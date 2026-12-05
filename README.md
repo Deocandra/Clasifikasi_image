@@ -52,8 +52,10 @@ streamlit run app.py --server.port=8081
 *(Jangan mengubah atau mem-flash ulang kode di ESP32-CAM.)*
 
 1. Nyalakan modul **ESP32-CAM** via kabel Micro-USB (tunggu ±5 detik hingga Hotspot WiFi aktif).
-2. Hubungkan WiFi laptop ke **`ShoeSense-CAM`** (password: **`shoesense`**), atau gunakan WiFi kelas 2.4 GHz yang sudah terhubung ke ESP32-CAM (`http://shoesense-cam.local`).
-3. Buka aplikasi web (`http://localhost:8081`) &rarr; tab **Prediksi** &rarr; pilih **`Kamera ESP32-CAM (WiFi/IP)`**.
-4. Biarkan URL default **`http://192.168.4.1`** atau klik **Cari Otomatis** (UDP broadcast port `4210`).
-5. Klik **Ambil Foto & Prediksi dari ESP32** (`/capture`). Jika hasil **Tidak Rapi**, LED indikator merah ESP32 otomatis menyala (`/led?state=on`); jika **Rapi**, LED dimatikan (`/led?state=off`).
+2. Hubungkan WiFi laptop ke jaringan atau hotspot **ESP32-CAM**, lalu jalankan aplikasi secara lokal:
+   ```powershell
+   streamlit run app.py --server.port=8081
+   ```
+3. Pada tab **Live View & Auto Capture** (atau tab **Prediksi**), masukkan alamat IP/URL ESP32-CAM pada kolom pengaturan (atau klik **Cari Otomatis** melalui UDP port `4210`).
+4. Gunakan kamera **Camo** (otomatis dipilih sebagai default bila terdeteksi) bersamaan dengan **ESP32-CAM**, atur interval pengambilan gambar otomatis (kelipatan 5 atau input manual minimal 1 detik), lalu tekan **Mulai** / **Berhenti** / **Ambil Gambar**. Hasil tersimpan di `captures/camo/` dan `captures/esp32/`.
 

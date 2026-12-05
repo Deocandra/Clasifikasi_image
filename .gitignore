@@ -22,6 +22,11 @@ Thumbs.db
 _build/
 book/_build/
 
+# Hasil tangkapan kamera lokal, backup, dan file environment rahasia
+captures/
+backup_before_camo/
+.env
+
 # Folder gambar mentah berukuran besar (~1.16 GB) agar repository GitHub ringan
 # (data/features_model.csv dan models/extra_trees.joblib tetap ikut ter-commit)
 data/raw/

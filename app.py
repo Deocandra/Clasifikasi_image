@@ -25,11 +25,27 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 
 ROOT = Path(__file__).parent.resolve()
 sys.path.insert(0, str(ROOT))
 
+from src.audio_alert import (  # noqa: E402
+    NOTIF_AUDIO_PATH,
+    LocalAudioAlarmWorker,
+    is_running_in_container,
+    load_notification_base64,
+)
+
+from src.camera_manager import (  # noqa: E402
+    CAPTURES_CAMO_DIR,
+    CAPTURES_ESP32_DIR,
+    CameraDevice,
+    DualCameraHub,
+    default_esp32_url_from_env,
+    enumerate_available_cameras,
+)
 from src.image_features import (  # noqa: E402
     extract_feature_vector,
     generate_diagnostic_views,
@@ -165,6 +181,44 @@ def load_model_and_metrics() -> tuple | None:
 
 
 loaded = load_model_and_metrics()
+
+
+@st.cache_resource
+def get_camera_hub() -> DualCameraHub:
+    """Mengelola instance singleton DualCameraHub untuk live view Camo + ESP32 dan auto-capture."""
+    return DualCameraHub()
+
+
+camera_hub = get_camera_hub()
+
+
+@st.cache_resource
+def get_audio_alarm() -> LocalAudioAlarmWorker:
+    """Mengelola instance singleton pekerja audio peringatan (`notifikasi.mpeg`)."""
+    return LocalAudioAlarmWorker()
+
+
+@st.cache_resource
+def get_notification_audio_b64() -> str | None:
+    """Memuat `notifikasi.mpeg` dalam format Base64 untuk pemutar audio browser."""
+    return load_notification_base64()
+
+
+audio_alarm = get_audio_alarm()
+notif_audio_b64 = get_notification_audio_b64()
+
+
+def _resolve_audio_targets() -> tuple[bool, bool]:
+    """Menentukan target output audio (use_local_speaker, use_browser_audio)."""
+    mode = st.session_state.get("audio_output_mode", "Otomatis (Speaker Lokal / Browser)")
+    if mode == "Speaker Laptop (Windows)":
+        return True, False
+    if mode == "Browser (Web Audio)":
+        return False, True
+    if mode == "Speaker + Browser":
+        return True, True
+    local_capable = audio_alarm.can_play_local() and not is_running_in_container()
+    return (True, False) if local_capable else (False, True)
 
 
 # ===========================================================================
@@ -388,6 +442,10 @@ if "prediction_history" not in st.session_state:
     st.session_state["prediction_history"] = []
 if "last_prediction" not in st.session_state:
     st.session_state["last_prediction"] = None
+if "browser_audio_nonce" not in st.session_state:
+    st.session_state["browser_audio_nonce"] = 0
+if "browser_play_pending" not in st.session_state:
+    st.session_state["browser_play_pending"] = False
 
 
 # ===========================================================================
@@ -421,6 +479,45 @@ with st.sidebar:
         )
 
     st.markdown("---")
+    st.markdown("### 🔊 Audio Peringatan")
+    audio_enabled = st.checkbox(
+        "Putar `notifikasi.mpeg` (1x tiap prediksi Tidak Rapi)",
+        value=True,
+        key="audio_enabled",
+    )
+    audio_mode = st.selectbox(
+        "Output Audio:",
+        (
+            "Otomatis (Speaker Lokal / Browser)",
+            "Speaker Laptop (Windows)",
+            "Browser (Web Audio)",
+            "Speaker + Browser",
+        ),
+        key="audio_output_mode",
+    )
+    a_col1, a_col2 = st.columns(2)
+    with a_col1:
+        if st.button("🔊 Tes Audio", key="btn_test_audio", use_container_width=True):
+            use_l, use_b = _resolve_audio_targets()
+            if use_l:
+                ok_test, msg_test = audio_alarm.play_once_test()
+                if ok_test:
+                    st.toast(msg_test)
+                else:
+                    st.warning(msg_test)
+            if use_b or not use_l:
+                st.session_state["browser_test_audio"] = True
+                st.session_state["browser_audio_nonce"] += 1
+    with a_col2:
+        if st.button("🔇 Stop Audio", key="btn_stop_audio", use_container_width=True):
+            st.session_state["browser_play_pending"] = False
+            audio_alarm.stop_playback()
+            st.rerun()
+
+    if not NOTIF_AUDIO_PATH.exists():
+        st.warning("File `notifikasi.mpeg` tidak ditemukan di root folder.")
+
+    st.markdown("---")
     st.markdown("### 🎛️ Pengaturan Tampilan")
     show_gauge = st.checkbox("Tampilkan Gauge Confidence", value=True)
     show_diagnostics = st.checkbox("Tampilkan Diagnostik & 42 Fitur", value=True)
@@ -436,12 +533,64 @@ with st.sidebar:
 render_hero_header(APP_CONFIG)
 
 tab_prediksi, tab_performa, tab_dataset, tab_panduan = st.tabs(
-    ["🔍 Prediksi", "📊 Performa Model", "🗂️ Tentang Dataset", "📖 Panduan"]
+    [
+        "🔍 Live View & Prediksi",
+        "📊 Performa Model",
+        "🗂️ Tentang Dataset",
+        "📖 Panduan",
+    ]
 )
 
 
+def _format_conn_badge(status_text: str, connected: bool) -> str:
+    if connected:
+        return f"🟢 **{status_text}**"
+    if "Menyambung" in status_text or "Menghubungkan" in status_text:
+        return f"🟡 **{status_text}**"
+    if status_text in ("Nonaktif", "Alamat IP belum diisi", "Perangkat tidak dipilih"):
+        return f"⚪ **{status_text}**"
+    return f"🔴 **{status_text}**"
+
+
+def _record_prediction_result(
+    res: dict[str, Any],
+    image_rgb: np.ndarray,
+    source_key: str = "manual",
+    esp32_url_for_led: str | None = None,
+) -> None:
+    """Menyimpan hasil prediksi terbaru, memutar `notifikasi.mpeg` 1x jika Tidak Rapi, & atur LED."""
+    st.session_state["last_prediction"] = res
+    st.session_state["last_predicted_image"] = image_rgb
+    st.session_state["prediction_history"].insert(
+        0,
+        {
+            "Nama File / Sumber": res["source_name"],
+            "Label": res["display_label"],
+            "Confidence (%)": round(res["confidence_pct"], 2),
+            "Waktu": res["timestamp"],
+        },
+    )
+
+    if not res["is_tidy"] and st.session_state.get("audio_enabled", True):
+        use_local, use_browser = _resolve_audio_targets()
+        if use_local:
+            audio_alarm.trigger_once()
+        if use_browser:
+            st.session_state["browser_play_pending"] = True
+            st.session_state["browser_audio_nonce"] = st.session_state.get("browser_audio_nonce", 0) + 1
+    elif res["is_tidy"]:
+        st.session_state["browser_play_pending"] = False
+        audio_alarm.stop_playback()
+
+    if esp32_url_for_led and st.session_state.get("esp32_auto_led", True):
+        led_ok, led_msg = set_esp32_led(esp32_url_for_led, state_on=not res["is_tidy"], timeout=1.5)
+        st.session_state["esp32_led_feedback"] = (led_ok, led_msg)
+    elif esp32_url_for_led is not None:
+        st.session_state.pop("esp32_led_feedback", None)
+
+
 # ===========================================================================
-# TAB 1: HALAMAN PREDIKSI
+# TAB 1: LIVE VIEW + AUTO CAPTURE (15s) + PREDIKSI TERPADU
 # ===========================================================================
 
 with tab_prediksi:
@@ -455,21 +604,265 @@ with tab_prediksi:
         model_obj, metrics_obj = loaded
         palette = APP_CONFIG["palette"]
 
-        col_input, col_output = st.columns([1.0, 1.15], gap="large")
+        col_input, col_output = st.columns([1.15, 1.0], gap="large")
 
         image_rgb_input: np.ndarray | None = None
         source_label: str = "gambar"
 
         with col_input:
             st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-            st.markdown("#### 📥 Masukan Gambar Sepatu")
+            st.markdown("#### 📹 Sumber Gambar & Live View")
             input_mode = st.radio(
-                "Pilih metode input:",
-                ("Upload Gambar", "Ambil Foto via Webcam", "Kamera ESP32-CAM (WiFi/IP)"),
+                "Pilih mode input:",
+                ("Live Kamera (Camo & ESP32)", "Upload Gambar", "Webcam Browser (Alternatif)"),
                 horizontal=True,
+                key="unified_input_mode",
             )
 
-            if input_mode == "Upload Gambar":
+            if input_mode == "Live Kamera (Camo & ESP32)":
+                if "detected_cameras" not in st.session_state:
+                    st.session_state["detected_cameras"] = enumerate_available_cameras()
+                st.session_state.setdefault("live_esp32_url", default_esp32_url_from_env())
+                st.session_state.setdefault("esp32_auto_led", True)
+
+                # Pengaturan Sumber Camo & ESP32 ringkas
+                cfg_c1, cfg_c2 = st.columns(2, gap="medium")
+
+                with cfg_c1:
+                    h_cam1, h_cam2 = st.columns([3, 1])
+                    with h_cam1:
+                        camo_enabled = st.checkbox("📱 Camo (Default)", value=True, key="live_camo_enabled")
+                    with h_cam2:
+                        if st.button("🔄", key="btn_refresh_cams", help="Muat ulang daftar kamera", use_container_width=True):
+                            st.session_state["detected_cameras"] = enumerate_available_cameras()
+                            st.rerun()
+
+                    cam_list: list[CameraDevice] = st.session_state["detected_cameras"]
+                    selected_cam_device: CameraDevice | None = None
+                    if not cam_list:
+                        st.warning("Camo belum terdeteksi. Buka aplikasi Camo lalu klik 🔄.")
+                    else:
+                        cam_labels = [d.display_label for d in cam_list]
+                        default_idx = next((i for i, d in enumerate(cam_list) if d.is_camo), 0)
+                        chosen_label = st.selectbox(
+                            "Pilih Kamera:",
+                            options=cam_labels,
+                            index=default_idx,
+                            key="live_camo_select",
+                            label_visibility="collapsed",
+                        )
+                        selected_cam_device = cam_list[cam_labels.index(chosen_label)]
+                    camera_hub.camo_worker.configure(selected_cam_device, enabled=camo_enabled)
+
+                with cfg_c2:
+                    esp_enabled = st.checkbox("📡 ESP32-CAM (Wi-Fi)", value=True, key="live_esp32_enabled")
+                    e_u1, e_u2 = st.columns([3, 1])
+                    with e_u1:
+                        live_esp32_url = st.text_input(
+                            "Alamat IP/URL ESP32:",
+                            key="live_esp32_url",
+                            placeholder="IP/URL (mis. 192.168.4.1)",
+                            label_visibility="collapsed",
+                        )
+                    with e_u2:
+                        if st.button("🔍", key="btn_live_esp_discover", help="Cari otomatis ESP32-CAM (UDP 4210)", use_container_width=True):
+                            found_url, _ = discover_esp32_cam()
+                            if found_url:
+                                st.session_state["live_esp32_url"] = found_url
+                                st.session_state["live_esp_found_msg"] = f"ESP32 ditemukan: `{found_url}`"
+                                st.rerun()
+                            else:
+                                st.session_state["live_esp_found_msg"] = "ESP32 tidak ditemukan otomatis; isi IP manual."
+                    if st.session_state.get("live_esp_found_msg"):
+                        st.caption(st.session_state["live_esp_found_msg"])
+                    st.checkbox("Auto LED ESP32 (merah saat Tidak Rapi)", key="esp32_auto_led")
+                    camera_hub.esp32_worker.configure(live_esp32_url, enabled=esp_enabled)
+
+                st.markdown("---")
+                # Pengaturan Interval Otomatis (default 15 detik / kelipatannya) & Kontrol
+                int_col1, int_col2 = st.columns([1.2, 1.0], gap="medium")
+                with int_col1:
+                    interval_mode = st.radio(
+                        "Interval Pengambilan & Prediksi Otomatis:",
+                        ("Kelipatan 15 Detik", "Kelipatan 5 Detik", "Manual (Detik)"),
+                        horizontal=True,
+                        key="interval_mode_radio",
+                    )
+                    if interval_mode == "Kelipatan 15 Detik":
+                        selected_interval = int(
+                            st.selectbox(
+                                "Pilih Interval (detik):",
+                                options=[15, 30, 45, 60, 90, 120],
+                                index=0,
+                                key="interval_15_select",
+                            )
+                        )
+                    elif interval_mode == "Kelipatan 5 Detik":
+                        selected_interval = int(
+                            st.selectbox(
+                                "Pilih Interval (detik):",
+                                options=[5, 10, 15, 20, 25, 30, 45, 60],
+                                index=2,
+                                key="interval_5_select",
+                            )
+                        )
+                    else:
+                        selected_interval = int(
+                            st.number_input(
+                                "Interval Manual (min 1 detik):",
+                                min_value=1,
+                                max_value=3600,
+                                value=15,
+                                step=1,
+                                key="interval_manual_input",
+                            )
+                        )
+                    camera_hub.set_interval(selected_interval)
+
+                with int_col2:
+                    st.markdown("**Simpan & Prediksi Dari:**")
+                    save_camo_target = st.checkbox("Camo (`captures/camo`)", value=camo_enabled, key="target_save_camo")
+                    save_esp_target = st.checkbox("ESP32 (`captures/esp32`)", value=esp_enabled, key="target_save_esp32")
+                    camera_hub.set_capture_targets(save_camo_target, save_esp_target)
+
+                b_start, b_stop, b_manual = st.columns(3, gap="small")
+                with b_start:
+                    if st.button("▶️ Mulai Otomatis", key="btn_auto_start", use_container_width=True):
+                        camera_hub.start_auto_capture(
+                            selected_interval,
+                            capture_camo=save_camo_target,
+                            capture_esp32=save_esp_target,
+                        )
+                with b_stop:
+                    if st.button("⏹️ Berhenti", key="btn_auto_stop", use_container_width=True):
+                        camera_hub.stop_auto_capture()
+                with b_manual:
+                    if st.button("📷 Ambil Gambar", key="btn_manual_both", use_container_width=True):
+                        target = (
+                            "both"
+                            if (save_camo_target and save_esp_target)
+                            else ("camo" if save_camo_target else ("esp32" if save_esp_target else "none"))
+                        )
+                        if target != "none":
+                            res_cap = camera_hub.capture_once(target=target, is_auto=False)
+                            camo_snap_now = camera_hub.camo_worker.get_snapshot()
+                            esp_snap_now = camera_hub.esp32_worker.get_snapshot()
+                            if res_cap.get("camo") and camo_snap_now["frame"] is not None:
+                                pred_res = predict_image_tidiness(
+                                    camo_snap_now["frame"],
+                                    model_obj,
+                                    metrics_obj,
+                                    f"Camo ({Path(res_cap['camo']).name})",
+                                )
+                                _record_prediction_result(pred_res, camo_snap_now["frame"], source_key="camo")
+                            if res_cap.get("esp32") and esp_snap_now["frame"] is not None:
+                                pred_res = predict_image_tidiness(
+                                    esp_snap_now["frame"],
+                                    model_obj,
+                                    metrics_obj,
+                                    f"ESP32 ({Path(res_cap['esp32']).name})",
+                                )
+                                _record_prediction_result(
+                                    pred_res,
+                                    esp_snap_now["frame"],
+                                    source_key="esp32",
+                                    esp32_url_for_led=live_esp32_url or None,
+                                )
+                            for err in res_cap.get("errors", []):
+                                st.warning(err)
+
+                st.markdown("</div>", unsafe_allow_html=True)
+
+                # Fragment Live View + Auto-Predict
+                @st.fragment(run_every=0.5)
+                def render_unified_live_view() -> None:
+                    # Proses antrean gambar yang baru diambil otomatis oleh scheduler
+                    pending_items = camera_hub.pop_pending_predictions()
+                    if pending_items:
+                        for item in pending_items:
+                            src_tag = "Camo" if item["source"] == "camo" else "ESP32"
+                            pred_res = predict_image_tidiness(
+                                item["frame"],
+                                model_obj,
+                                metrics_obj,
+                                f"{src_tag} Otomatis ({item['file_name']})",
+                            )
+                            _record_prediction_result(
+                                pred_res,
+                                item["frame"],
+                                source_key=item["source"],
+                                esp32_url_for_led=(live_esp32_url or None) if item["source"] == "esp32" else None,
+                            )
+                        st.rerun(scope="app")
+
+                    camo_snap = camera_hub.camo_worker.get_snapshot()
+                    esp_snap = camera_hub.esp32_worker.get_snapshot()
+                    sched = camera_hub.get_scheduler_state()
+
+                    if sched["auto_running"]:
+                        cd = sched["countdown"]
+                        cd_txt = f"{cd:.1f} dtk lagi" if cd is not None else "memproses..."
+                        st.info(
+                            f"🟢 **Prediksi Otomatis AKTIF** (Interval: **{sched['interval_seconds']} dtk** · "
+                            f"Berikutnya: **{cd_txt}**) | Tersimpan — Camo: **{sched['camo_saved_count']}**, "
+                            f"ESP32: **{sched['esp32_saved_count']}**"
+                        )
+                    else:
+                        st.caption(
+                            f"⏸️ Otomatis berhenti (Interval: **{sched['interval_seconds']} dtk**) | "
+                            f"Tersimpan sesi ini — Camo: **{sched['camo_saved_count']}**, ESP32: **{sched['esp32_saved_count']}**"
+                        )
+
+                    # Tampilkan live feed berdampingan jika keduanya aktif, atau penuh jika hanya satu aktif
+                    show_camo = camo_snap["enabled"]
+                    show_esp = esp_snap["enabled"]
+                    if show_camo and show_esp:
+                        lc1, lc2 = st.columns(2, gap="medium")
+                    elif show_camo:
+                        lc1, lc2 = st.container(), None
+                    elif show_esp:
+                        lc1, lc2 = None, st.container()
+                    else:
+                        lc1, lc2 = None, None
+                        st.info("Aktifkan minimal satu sumber kamera (Camo atau ESP32-CAM) di atas.")
+
+                    if lc1 is not None:
+                        with lc1:
+                            st.markdown(
+                                f"📱 **Camo:** {_format_conn_badge(camo_snap['status'], camo_snap['connected'])}"
+                                + (f" · `{camo_snap['fps']:.1f} FPS`" if camo_snap["connected"] else "")
+                            )
+                            if camo_snap["error_message"]:
+                                st.warning(camo_snap["error_message"])
+                            if camo_snap["frame"] is not None:
+                                st.image(camo_snap["frame"], use_container_width=True)
+                            else:
+                                render_empty_state(
+                                    "Menunggu Camo",
+                                    "Pastikan aplikasi Camo di laptop & HP menyala.",
+                                    icon="📱",
+                                )
+
+                    if lc2 is not None:
+                        with lc2:
+                            st.markdown(
+                                f"📡 **ESP32:** {_format_conn_badge(esp_snap['status'], esp_snap['connected'])}"
+                                + (f" · `{esp_snap['fps']:.1f} FPS`" if esp_snap["connected"] else "")
+                            )
+                            if esp_snap["error_message"]:
+                                st.warning(esp_snap["error_message"])
+                            if esp_snap["frame"] is not None:
+                                st.image(esp_snap["frame"], use_container_width=True)
+                            else:
+                                render_empty_state(
+                                    "Menunggu ESP32-CAM",
+                                    "Isi IP/URL ESP32-CAM pada pengaturan Wi-Fi di atas.",
+                                    icon="📡",
+                                )
+
+                render_unified_live_view()
+
+            elif input_mode == "Upload Gambar":
                 uploaded = st.file_uploader(
                     "Seret & lepas atau pilih file gambar sepatu (JPG, JPEG, PNG)",
                     type=["jpg", "jpeg", "png"],
@@ -482,181 +875,45 @@ with tab_prediksi:
                         source_label = uploaded.name
                     except Exception as exc:
                         st.error(f"Gagal membaca gambar yang diunggah: {exc}")
+                st.markdown("</div>", unsafe_allow_html=True)
 
-            elif input_mode == "Ambil Foto via Webcam":
+                if image_rgb_input is not None:
+                    st.image(
+                        image_rgb_input,
+                        caption=f"Pratinjau: {source_label} ({image_rgb_input.shape[1]}×{image_rgb_input.shape[0]} px)",
+                        use_container_width=True,
+                    )
+                    if st.button("🚀 Prediksi Kerapihan Sepatu", key="btn_pred_upload", use_container_width=True):
+                        with st.spinner("Mengekstraksi 42 fitur dan menjalankan model Extra Trees…"):
+                            result = predict_image_tidiness(image_rgb_input, model_obj, metrics_obj, source_label)
+                        _record_prediction_result(result, image_rgb_input)
+
+            else:
+                st.caption(
+                    "ℹ️ Opsi alternatif ini memakai kamera default browser. Untuk **Camo**, gunakan mode **Live Kamera (Camo & ESP32)**."
+                )
                 camera_photo = st.camera_input("Arahkan kamera ke area sepatu, lalu ambil foto:")
                 if camera_photo is not None:
                     try:
                         pil_img = Image.open(camera_photo)
                         image_rgb_input = pil_to_rgb(pil_img)
-                        source_label = "webcam_capture.jpg"
+                        source_label = "webcam_browser.jpg"
                     except Exception as exc:
                         st.error(f"Gagal memproses foto webcam: {exc}")
+                st.markdown("</div>", unsafe_allow_html=True)
 
-            else:
-                st.session_state.setdefault("esp32_url_widget", "http://192.168.4.1")
-                st.session_state.setdefault("esp32_auto_led", True)
-
-                esp32_url_input = st.text_input(
-                    "Alamat URL ESP32-CAM (ShoeSense-CAM)",
-                    key="esp32_url_widget",
-                    help="Default Hotspot AP: http://192.168.4.1 | Hostname WiFi kelas: http://shoesense-cam.local",
-                )
-                auto_led_enabled = st.checkbox(
-                    "Aktifkan LED indikator otomatis (NYALA jika Tidak Rapi, MATI jika Rapi)",
-                    key="esp32_auto_led",
-                )
-                st.caption(
-                    "📡 Konek ke WiFi **ShoeSense-CAM** (password: `shoesense`) atau klik **Cari Otomatis** "
-                    "jika berada di WiFi kelas yang sama (UDP port `4210`)."
-                )
-
-                col_disc1, col_disc2 = st.columns(2)
-                with col_disc1:
-                    discover_clicked = st.button("🔍 Cari Otomatis", key="btn_esp32_discover", use_container_width=True)
-                with col_disc2:
-                    status_clicked = st.button("📶 Cek Status", key="btn_esp32_status", use_container_width=True)
-
-                if discover_clicked:
-                    with st.spinner("Mencari ESP32-CAM (UDP 4210, 192.168.4.1, shoesense-cam.local)…"):
-                        found_url, status_info = discover_esp32_cam()
-                    if found_url:
-                        st.session_state["esp32_url_widget"] = found_url
-                        st.session_state["esp32_status_info"] = status_info
-                        st.session_state["esp32_discover_msg"] = f"ESP32-CAM ditemukan di `{found_url}`"
-                        st.rerun()
-                    else:
-                        st.session_state.pop("esp32_discover_msg", None)
-                        st.warning(
-                            "ESP32-CAM tidak ditemukan otomatis. Pastikan laptop terhubung ke WiFi "
-                            "`ShoeSense-CAM` (`http://192.168.4.1`) atau berada di WiFi 2.4 GHz yang sama."
-                        )
-
-                if st.session_state.get("esp32_discover_msg"):
-                    st.success(st.session_state["esp32_discover_msg"])
-
-                if status_clicked:
-                    with st.spinner("Memeriksa status kamera ESP32-CAM…"):
-                        status_info = check_esp32_status(esp32_url_input)
-                    if status_info is not None:
-                        st.session_state["esp32_status_info"] = status_info
-                    else:
-                        st.session_state.pop("esp32_status_info", None)
-                        st.error("Tidak dapat menjangkau endpoint `/status` pada URL tersebut.")
-
-                if st.session_state.get("esp32_status_info"):
-                    info = st.session_state["esp32_status_info"]
-                    st.info(
-                        f"**Status ESP32:** `device_id={info.get('device_id', '-')}` • "
-                        f"`camera_ready={info.get('camera_ready', '-')}` • "
-                        f"`ip={info.get('ip', '-')}` • `rssi={info.get('rssi', '-')} dBm`"
+                if image_rgb_input is not None:
+                    st.image(
+                        image_rgb_input,
+                        caption=f"Pratinjau: {source_label} ({image_rgb_input.shape[1]}×{image_rgb_input.shape[0]} px)",
+                        use_container_width=True,
                     )
+                    if st.button("🚀 Prediksi Kerapihan Sepatu", key="btn_pred_webcam", use_container_width=True):
+                        with st.spinner("Mengekstraksi 42 fitur dan menjalankan model Extra Trees…"):
+                            result = predict_image_tidiness(image_rgb_input, model_obj, metrics_obj, source_label)
+                        _record_prediction_result(result, image_rgb_input)
 
-                capture_predict_clicked = st.button(
-                    "📸 Ambil Foto & Prediksi dari ESP32",
-                    key="btn_esp32_capture_predict",
-                    use_container_width=True,
-                )
-                col_e1, col_e2 = st.columns(2)
-                with col_e1:
-                    capture_only_clicked = st.button("📷 Ambil Foto Saja", key="btn_esp32_capture", use_container_width=True)
-                with col_e2:
-                    if st.button("🗑️ Reset", key="btn_esp32_reset", use_container_width=True):
-                        st.session_state.pop("esp32_image", None)
-                        st.session_state.pop("esp32_resolved_url", None)
-                        st.session_state.pop("esp32_led_feedback", None)
-
-                if capture_predict_clicked or capture_only_clicked:
-                    try:
-                        with st.spinner("Mengambil foto JPEG dari ESP32-CAM (`/capture`)…"):
-                            pil_img, resolved_url = fetch_esp32_image(esp32_url_input)
-                        captured_rgb = pil_to_rgb(pil_img)
-                        st.session_state["esp32_image"] = captured_rgb
-                        st.session_state["esp32_resolved_url"] = resolved_url
-                        st.success(f"Foto berhasil diambil dari `{resolved_url}`")
-
-                        if capture_predict_clicked:
-                            with st.spinner("Menjalankan model Extra Trees pada foto ESP32-CAM…"):
-                                result = predict_image_tidiness(
-                                    captured_rgb,
-                                    model_obj,
-                                    metrics_obj,
-                                    resolved_url,
-                                )
-                            st.session_state["last_prediction"] = result
-                            st.session_state["prediction_history"].insert(
-                                0,
-                                {
-                                    "Nama File / Sumber": result["source_name"],
-                                    "Label": result["display_label"],
-                                    "Confidence (%)": round(result["confidence_pct"], 2),
-                                    "Waktu": result["timestamp"],
-                                },
-                            )
-                            if auto_led_enabled:
-                                led_ok, led_msg = set_esp32_led(esp32_url_input, state_on=not result["is_tidy"])
-                                st.session_state["esp32_led_feedback"] = (led_ok, led_msg)
-                            else:
-                                st.session_state.pop("esp32_led_feedback", None)
-                    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
-                        st.error(
-                            f"Gagal terhubung ke ESP32-CAM: {exc}. "
-                            "Pastikan WiFi laptop terhubung ke `ShoeSense-CAM` dan URL `http://192.168.4.1` dapat diakses."
-                        )
-
-                if st.session_state.get("esp32_led_feedback"):
-                    led_ok, led_msg = st.session_state["esp32_led_feedback"]
-                    if led_ok:
-                        st.caption(f"💡 {led_msg}")
-                    else:
-                        st.warning(led_msg)
-
-                if "esp32_image" in st.session_state:
-                    image_rgb_input = st.session_state["esp32_image"]
-                    source_label = st.session_state.get("esp32_resolved_url", "esp32_cam.jpg")
-
-            st.markdown("</div>", unsafe_allow_html=True)
-
-            # Pratinjau gambar & tombol Prediksi
-            if image_rgb_input is not None:
-                st.image(
-                    image_rgb_input,
-                    caption=f"Pratinjau: {source_label} ({image_rgb_input.shape[1]}×{image_rgb_input.shape[0]} px)",
-                    use_container_width=True,
-                )
-                predict_clicked = st.button("🚀 Prediksi Kerapihan Sepatu", use_container_width=True)
-                if predict_clicked:
-                    with st.spinner("Mengekstraksi 42 fitur dan menjalankan model Extra Trees…"):
-                        result = predict_image_tidiness(
-                            image_rgb_input,
-                            model_obj,
-                            metrics_obj,
-                            source_label,
-                        )
-                    st.session_state["last_prediction"] = result
-                    st.session_state["prediction_history"].insert(
-                        0,
-                        {
-                            "Nama File / Sumber": result["source_name"],
-                            "Label": result["display_label"],
-                            "Confidence (%)": round(result["confidence_pct"], 2),
-                            "Waktu": result["timestamp"],
-                        },
-                    )
-                    if input_mode == "Kamera ESP32-CAM (WiFi/IP)" and st.session_state.get("esp32_auto_led", True):
-                        led_ok, led_msg = set_esp32_led(
-                            st.session_state.get("esp32_url_widget", "http://192.168.4.1"),
-                            state_on=not result["is_tidy"],
-                        )
-                        st.session_state["esp32_led_feedback"] = (led_ok, led_msg)
-            else:
-                render_empty_state(
-                    "Belum Ada Gambar Dipilih",
-                    "Unggah foto sepatu, ambil lewat webcam, atau hubungkan kamera ESP32-CAM pada panel di atas.",
-                    icon="🖼️",
-                )
-
-        # Kolom kanan: hasil klasifikasi
+        # Kolom kanan: hasil klasifikasi terpadu
         with col_output:
             last_pred = st.session_state.get("last_prediction")
             current_sig = (
@@ -668,22 +925,36 @@ with tab_prediksi:
             if last_pred is None:
                 render_empty_state(
                     "Menunggu Prediksi",
-                    "Pilih gambar sepatu di kolom kiri lalu tekan tombol 'Prediksi Kerapihan Sepatu' untuk melihat hasil analisis.",
+                    "Tekan 'Mulai Otomatis' (setiap 15 detik/kelipatannya) atau 'Ambil Gambar' untuk langsung memprediksi kerapihan sepatu.",
                     icon="👟",
                 )
-            elif current_sig is not None and last_pred["signature"] != current_sig:
+            elif input_mode != "Live Kamera (Camo & ESP32)" and current_sig is not None and last_pred["signature"] != current_sig:
                 render_empty_state(
                     "Gambar Baru Siap Dianalisis",
-                    "Anda telah memilih gambar baru. Tekan tombol 'Prediksi Kerapihan Sepatu' di kolom kiri untuk memperbarui hasil.",
+                    "Tekan tombol 'Prediksi Kerapihan Sepatu' di kolom kiri untuk memperbarui hasil.",
                     icon="✨",
                 )
             else:
+                st.caption(f"📌 Sumber terakhir: **{last_pred['source_name']}** · 🕒 {last_pred['timestamp']}")
                 render_prediction_card(
                     display_label=last_pred["display_label"],
                     is_tidy=last_pred["is_tidy"],
                     confidence_pct=last_pred["confidence_pct"],
                     palette=palette,
                 )
+
+                if not last_pred["is_tidy"] and st.session_state.get("audio_enabled", True):
+                    st.warning(
+                        "🔔 **Notifikasi Audio (`notifikasi.mpeg`)** diputar 1x untuk hasil **Tidak Rapi** ini "
+                        "(menunggu pengetesan berikutnya)."
+                    )
+
+                if st.session_state.get("esp32_led_feedback"):
+                    led_ok, led_msg = st.session_state["esp32_led_feedback"]
+                    if led_ok:
+                        st.caption(f"💡 {led_msg}")
+                    else:
+                        st.warning(led_msg)
 
                 if show_gauge:
                     fig_gauge = create_confidence_gauge(
@@ -705,6 +976,28 @@ with tab_prediksi:
                 )
                 st.plotly_chart(fig_prob, use_container_width=True, theme="streamlit")
 
+        # Pemutar HTML5 Audio browser (1x tanpa loop per deteksi Tidak Rapi atau saat Tes Audio)
+        play_browser_now = st.session_state.pop("browser_play_pending", False) or st.session_state.pop("browser_test_audio", False)
+        if notif_audio_b64 and play_browser_now:
+            nonce = st.session_state.get("browser_audio_nonce", 0)
+            components.html(
+                f"""
+                <!-- one-shot trigger #{nonce} -->
+                <audio id="shoesense-alert-{nonce}" autoplay playsinline style="display:none;">
+                    <source src="data:audio/mpeg;base64,{notif_audio_b64}" type="audio/mpeg" />
+                </audio>
+                <script>
+                  (function() {{
+                    const el = document.getElementById("shoesense-alert-{nonce}");
+                    if (el) {{
+                      el.play().catch(function() {{}});
+                    }}
+                  }})();
+                </script>
+                """,
+                height=0,
+            )
+
         # Diagnostik visual & rincian 42 fitur
         last_pred = st.session_state.get("last_prediction")
         if last_pred is not None and show_diagnostics:
@@ -713,8 +1006,9 @@ with tab_prediksi:
             views = last_pred["views"]
             v1, v2, v3 = st.columns(3, gap="medium")
             with v1:
-                if image_rgb_input is not None and last_pred["signature"] == compute_image_signature(image_rgb_input, source_label):
-                    st.image(image_rgb_input, caption="Gambar Asli (RGB)", use_container_width=True)
+                last_img = st.session_state.get("last_predicted_image")
+                if last_img is not None:
+                    st.image(last_img, caption=f"Gambar Teranalisis ({last_pred['source_name']})", use_container_width=True)
                 else:
                     st.info("Gambar asli berasal dari sesi prediksi sebelumnya.")
             with v2:
@@ -895,13 +1189,12 @@ with tab_panduan:
     with st.expander("🧭 Cara Menggunakan Dashboard Prediksi", expanded=True):
         st.markdown(
             """
-            1. Buka tab **🔍 Prediksi**.
-            2. Pilih sumber gambar:
+            1. Buka tab **🔍 Live View & Prediksi** (semua kontrol *live view*, pengambilan otomatis, dan hasil prediksi berada dalam satu halaman).
+            2. Pilih mode input:
+               - **Live Kamera (Camo & ESP32)**: nyalakan **Camo** (default) dan/atau isi IP **ESP32-CAM** (atau klik **🔍**), pilih interval otomatis (**default 15 detik**, kelipatan 15, kelipatan 5, atau manual min 1 detik), lalu tekan **`▶️ Mulai Otomatis`** agar sistem otomatis mengambil gambar (`captures/camo/` & `captures/esp32/`) dan langsung menampilkan hasil prediksinya di kolom kanan. Tekan **`📷 Ambil Gambar`** untuk memicu ambil & prediksi manual kapan saja.
                - **Upload Gambar**: seret & lepas file `.jpg`, `.jpeg`, atau `.png`.
-               - **Ambil Foto via Webcam**: gunakan kamera perangkat Anda langsung dari browser.
-               - **Kamera ESP32-CAM (WiFi/IP)**: sambungkan WiFi laptop ke **ShoeSense-CAM** (password: `shoesense`), gunakan URL default `http://192.168.4.1` (atau klik **Cari Otomatis** bila memakai WiFi kelas / `http://shoesense-cam.local`), lalu klik **Ambil Foto & Prediksi dari ESP32**. LED indikator merah di ESP32 otomatis menyala jika hasil **Tidak Rapi**.
-            3. Tekan tombol **🚀 Prediksi Kerapihan Sepatu**.
-            4. Amati kartu hasil (**Rapi** / **Tidak Rapi**), grafik *Confidence*, probabilitas kelas, dan unduh tabel riwayat prediksi dalam format CSV bila diperlukan.
+               - **Webcam Browser (Alternatif)**: opsi kamera bawaan browser bila diperlukan.
+            3. Amati kartu hasil, *Confidence Gauge*, probabilitas kelas, diagnostik 3 panel, serta unduh riwayat prediksi sebagai CSV.
             """
         )
 

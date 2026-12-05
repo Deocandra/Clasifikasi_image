@@ -3,9 +3,11 @@ data/raw/
 dataset/
 dataset_grayscale/
 
-# Folder dokumentasi, paper, Jupyter Book, dan notebook tidak dibutuhkan di container Streamlit
+# Folder dokumentasi, paper, Jupyter Book, tangkapan kamera, dan backup tidak dibutuhkan di container
 paper/
 book/
+captures/
+backup_before_camo/
 _build/
 _config.yml
 _toc.yml
