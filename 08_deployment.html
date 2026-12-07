@@ -30,11 +30,11 @@
   <link href="_static/styles/theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
 <link href="_static/styles/pydata-sphinx-theme.css?digest=55c26ed414f5f8a31ebb" rel="stylesheet" />
 
-    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=fa44fd50" />
     <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
     <link rel="stylesheet" type="text/css" href="_static/togglebutton.css?v=9c3e77be" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
-    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css?v=8cd3d715" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-thebe.css?v=4fa983c6" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
   
@@ -451,10 +451,10 @@
 </figure>
 <p>Alur eksekusi sistem:</p>
 <ol class="arabic simple">
-<li><p><strong>Lapisan Masukan (<em>Client / Edge</em>):</strong> Pengguna mengunggah foto melalui browser, mengambil gambar via webcam, atau menarik <em>snapshot</em> WiFi dari modul <strong>ESP32-CAM</strong> (<code class="docutils literal notranslate"><span class="pre">http://&lt;IP_ESP32&gt;/capture</span></code>).</p></li>
+<li><p><strong>Lapisan Masukan (<em>Client / Edge</em>):</strong> Pengguna mengunggah foto melalui browser, mengambil gambar via webcam, atau terhubung ke modul <strong>ESP32-CAM (<code class="docutils literal notranslate"><span class="pre">ShoeSense-CAM</span></code>)</strong> via endpoint <code class="docutils literal notranslate"><span class="pre">http://192.168.4.1/capture</span></code> (mendukung <em>discovery</em> UDP port <code class="docutils literal notranslate"><span class="pre">4210</span></code>, pengecekan <code class="docutils literal notranslate"><span class="pre">/status</span></code>, serta kontrol indikator <code class="docutils literal notranslate"><span class="pre">/led?state=on|off</span></code>).</p></li>
 <li><p><strong>Lapisan Aplikasi Web (<code class="docutils literal notranslate"><span class="pre">app.py</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">ui_components.py</span></code>):</strong> Streamlit berjalan di dalam kontainer Docker pada port <code class="docutils literal notranslate"><span class="pre">8081</span></code>, memuat model sekali menggunakan <code class="docutils literal notranslate"><span class="pre">&#64;st.cache_resource</span></code>.</p></li>
 <li><p><strong>Lapisan Inferensi (<code class="docutils literal notranslate"><span class="pre">src/image_features.py</span></code> + <code class="docutils literal notranslate"><span class="pre">models/extra_trees.joblib</span></code>):</strong> Citra diekstraksi menjadi 42 fitur lalu diprediksi oleh <em>Extra Trees Classifier</em>.</p></li>
-<li><p><strong>Lapisan Output:</strong> Menampilkan label (<strong>Rapi</strong> / <strong>Tidak Rapi</strong>), <em>confidence gauge</em>, grafik probabilitas, diagnostik 3 panel (RGB, <em>Grayscale</em>, <em>Canny</em>), rincian 42 fitur, dan tabel riwayat yang dapat diunduh sebagai CSV.</p></li>
+<li><p><strong>Lapisan Output &amp; Umpan Balik ESP32:</strong> Menampilkan label (<strong>Rapi</strong> / <strong>Tidak Rapi</strong>), <em>confidence gauge</em>, grafik probabilitas, diagnostik 3 panel, tabel riwayat CSV, serta menyalakan LED ESP32 apabila terdeteksi <strong>Tidak Rapi</strong>.</p></li>
 </ol>
 </section>
 <section id="tangkapan-layar-tautan-aplikasi-streamlit">
