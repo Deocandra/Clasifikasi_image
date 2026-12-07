@@ -6,5 +6,5 @@ chapters:
   - file: 02_data_understanding
   - file: 03_data_preparation
   - file: 04_modeling_evaluasi
-  - file: 08_deployment
-  - file: 09_kesimpulan
+  - file: 05_deployment
+  - file: 06_kesimpulan

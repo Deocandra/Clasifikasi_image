@@ -17,8 +17,8 @@ intro.md
 02_data_understanding.md
 03_data_preparation.md
 04_modeling_evaluasi.md
-08_deployment.md
-09_kesimpulan.md
+05_deployment.md
+06_kesimpulan.md
 images/
 .github/
 *.ipynb

@@ -1,4 +1,4 @@
-# 09. Kesimpulan & Rekomendasi Ilmiah
+# 06. Kesimpulan & Rekomendasi Ilmiah
 
 ## Kesimpulan
 
