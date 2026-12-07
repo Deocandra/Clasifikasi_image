@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
     <link rel="stylesheet" type="text/css" href="_static/togglebutton.css?v=9c3e77be" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
-    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css?v=8cd3d715" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-thebe.css?v=4fa983c6" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
   
@@ -225,8 +225,8 @@
 <li class="toctree-l1"><a class="reference internal" href="02_data_understanding.html">02. Data Understanding: Eksplorasi Dataset</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">03. Data Preparation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="04_modeling_evaluasi.html">04. Modeling &amp; Evaluasi: Extra Trees</a></li>
-<li class="toctree-l1"><a class="reference internal" href="08_deployment.html">08. Deployment: Aplikasi Web Dashboard</a></li>
-<li class="toctree-l1"><a class="reference internal" href="09_kesimpulan.html">09. Kesimpulan &amp; Rekomendasi Ilmiah</a></li>
+<li class="toctree-l1"><a class="reference internal" href="05_deployment.html">05. Deployment: Aplikasi Web Dashboard</a></li>
+<li class="toctree-l1"><a class="reference internal" href="06_kesimpulan.html">06. Kesimpulan &amp; Rekomendasi Ilmiah</a></li>
 </ul>
 
     </div>
@@ -515,7 +515,7 @@ Pada kode produksi di workspace ini, citra dibersihkan terlebih dahulu dengan <s
 </section>
 <section id="ekstraksi-fitur-hog-histogram-hsv-tekstur-lbp">
 <h3>5. Ekstraksi Fitur (HOG, Histogram HSV, &amp; Tekstur LBP)<a class="headerlink" href="#ekstraksi-fitur-hog-histogram-hsv-tekstur-lbp" title="Link to this heading">#</a></h3>
-<p>Mengubah citra 2D/3D menjadi vektor fitur 1D yang merepresentasikan bentuk tepi (<strong>HOG</strong>) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="09_kesimpulan.html#id5" title="Navneet Dalal and Bill Triggs. Histograms of oriented gradients for human detection. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 886–893. 2005.">Dalal and Triggs, 2005</a>]</span>, distribusi warna (<strong>HSV</strong>), dan pola tekstur mikro (<strong>LBP</strong>) <span class="bibtex-citation" id="id2">[<a class="reference internal" href="09_kesimpulan.html#id6" title="Timo Ojala, Matti Pietikainen, and Topi Maenpaa. Multiresolution gray-scale and rotation invariant texture classification with local binary patterns. IEEE Transactions on Pattern Analysis and Machine Intelligence, 24(7):971–987, 2002.">Ojala <em>et al.</em>, 2002</a>]</span>.</p>
+<p>Mengubah citra 2D/3D menjadi vektor fitur 1D yang merepresentasikan bentuk tepi (<strong>HOG</strong>) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="06_kesimpulan.html#id5" title="Navneet Dalal and Bill Triggs. Histograms of oriented gradients for human detection. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 886–893. 2005.">Dalal and Triggs, 2005</a>]</span>, distribusi warna (<strong>HSV</strong>), dan pola tekstur mikro (<strong>LBP</strong>) <span class="bibtex-citation" id="id2">[<a class="reference internal" href="06_kesimpulan.html#id6" title="Timo Ojala, Matti Pietikainen, and Topi Maenpaa. Multiresolution gray-scale and rotation invariant texture classification with local binary patterns. IEEE Transactions on Pattern Analysis and Machine Intelligence, 24(7):971–987, 2002.">Ojala <em>et al.</em>, 2002</a>]</span>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span> <span class="nn">skimage.feature</span> <span class="kn">import</span> <span class="n">hog</span><span class="p">,</span> <span class="n">local_binary_pattern</span>
 
 <span class="k">def</span> <span class="nf">extract_features</span><span class="p">(</span><span class="n">img_rgb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -666,7 +666,7 @@ Pada kode produksi di workspace ini, citra dibersihkan terlebih dahulu dengan <s
   <div class="footer-item">
     
 <p class="component-author">
-Oleh [GANTI DENGAN NAMA AUTHOR]
+Oleh Kelompok 1
 </p>
 
   </div>

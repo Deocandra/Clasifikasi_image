@@ -18,7 +18,7 @@ Melalui pendekatan *Computer Vision* dan *Machine Learning*, citra area sepatu d
 
 ## Peta Struktur Laporan
 
-Penomoran bab berikut mengikuti kerangka laporan proyek (`01`–`04` lalu `08`–`09`):
+Penomoran bab berikut mengikuti kerangka laporan proyek (`01`–`06`):
 
 | Bab | Judul Bagian | Fokus Pembahasan |
 | :---: | :--- | :--- |
@@ -26,5 +26,5 @@ Penomoran bab berikut mengikuti kerangka laporan proyek (`01`–`04` lalu `08`�
 | **02** | [Data Understanding: Eksplorasi Dataset](02_data_understanding.md) | Deskripsi dataset, distribusi kelas, galeri contoh, dan kualitas data |
 | **03** | [Data Preparation](03_data_preparation.md) | *Pipeline* pra-pemrosesan citra, augmentasi, ekstraksi fitur, dan *scaling* |
 | **04** | [Modeling & Evaluasi: Extra Trees](04_modeling_evaluasi.md) | Konsep *Extra Trees*, *hyperparameter*, metrik, *confusion matrix*, & analisis *error* |
-| **08** | [Deployment: Aplikasi Web Dashboard](08_deployment.md) | Arsitektur sistem, dashboard Streamlit, Docker port `8081`, & opsi *hosting* |
-| **09** | [Kesimpulan & Rekomendasi Ilmiah](09_kesimpulan.md) | Kesimpulan penelitian, keterbatasan, pengembangan lanjutan, & pustaka |
+| **05** | [Deployment: Aplikasi Web Dashboard](05_deployment.md) | Arsitektur sistem, dashboard Streamlit, Docker port `8081`, & opsi *hosting* |
+| **06** | [Kesimpulan & Rekomendasi Ilmiah](06_kesimpulan.md) | Kesimpulan penelitian, keterbatasan, pengembangan lanjutan, & pustaka |

@@ -34,7 +34,7 @@
     <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=3c74b3bc" />
     <link rel="stylesheet" type="text/css" href="_static/togglebutton.css?v=9c3e77be" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
-    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css?v=8cd3d715" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-thebe.css?v=4fa983c6" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
   
@@ -67,7 +67,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Indeks" href="genindex.html" />
     <link rel="search" title="Pencarian" href="search.html" />
-    <link rel="next" title="08. Deployment: Aplikasi Web Dashboard" href="08_deployment.html" />
+    <link rel="next" title="05. Deployment: Aplikasi Web Dashboard" href="05_deployment.html" />
     <link rel="prev" title="03. Data Preparation" href="03_data_preparation.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="id"/>
@@ -227,8 +227,8 @@
 <li class="toctree-l1"><a class="reference internal" href="02_data_understanding.html">02. Data Understanding: Eksplorasi Dataset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="03_data_preparation.html">03. Data Preparation</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">04. Modeling &amp; Evaluasi: Extra Trees</a></li>
-<li class="toctree-l1"><a class="reference internal" href="08_deployment.html">08. Deployment: Aplikasi Web Dashboard</a></li>
-<li class="toctree-l1"><a class="reference internal" href="09_kesimpulan.html">09. Kesimpulan &amp; Rekomendasi Ilmiah</a></li>
+<li class="toctree-l1"><a class="reference internal" href="05_deployment.html">05. Deployment: Aplikasi Web Dashboard</a></li>
+<li class="toctree-l1"><a class="reference internal" href="06_kesimpulan.html">06. Kesimpulan &amp; Rekomendasi Ilmiah</a></li>
 </ul>
 
     </div>
@@ -444,7 +444,7 @@
 <h1>04. Modeling &amp; Evaluasi: Extra Trees<a class="headerlink" href="#modeling-evaluasi-extra-trees" title="Link to this heading">#</a></h1>
 <section id="konsep-extra-trees-perbedaan-dengan-random-forest">
 <h2>Konsep Extra Trees &amp; Perbedaan dengan Random Forest<a class="headerlink" href="#konsep-extra-trees-perbedaan-dengan-random-forest" title="Link to this heading">#</a></h2>
-<p><strong>Extra Trees</strong> (<em>Extremely Randomized Trees</em>) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="09_kesimpulan.html#id2" title="Pierre Geurts, Damien Ernst, and Louis Wehenkel. Extremely randomized trees. Machine Learning, 63(1):3–42, 2006.">Geurts <em>et al.</em>, 2006</a>]</span> merupakan algoritma <em>ensemble</em> berbasis pohon keputusan yang mengembangkan konsep <strong>Random Forest</strong> <span class="bibtex-citation" id="id2">[<a class="reference internal" href="09_kesimpulan.html#id3" title="Leo Breiman. Random forests. Machine Learning, 45(1):5–32, 2001.">Breiman, 2001</a>]</span>.</p>
+<p><strong>Extra Trees</strong> (<em>Extremely Randomized Trees</em>) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="06_kesimpulan.html#id2" title="Pierre Geurts, Damien Ernst, and Louis Wehenkel. Extremely randomized trees. Machine Learning, 63(1):3–42, 2006.">Geurts <em>et al.</em>, 2006</a>]</span> merupakan algoritma <em>ensemble</em> berbasis pohon keputusan yang mengembangkan konsep <strong>Random Forest</strong> <span class="bibtex-citation" id="id2">[<a class="reference internal" href="06_kesimpulan.html#id3" title="Leo Breiman. Random forests. Machine Learning, 45(1):5–32, 2001.">Breiman, 2001</a>]</span>.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head text-left"><p>Aspek</p></th>
@@ -628,7 +628,7 @@ Skor ROC-AUC sebesar <strong>87,67%</strong> berasal dari <code class="docutils 
 <div class="admonition note">
 <p class="admonition-title">Catatan</p>
 <p>Catatan Baseline <code class="docutils literal notranslate"><span class="pre">[GANTI</span> <span class="pre">DENGAN</span> <span class="pre">HASIL</span> <span class="pre">ASLI]</span></code>
-Eksperimen pada <code class="docutils literal notranslate"><span class="pre">train_model.py</span></code> hanya menjalankan <code class="docutils literal notranslate"><span class="pre">ExtraTreesClassifier</span></code>. Nilai pembanding untuk <em>Random Forest</em>, <em>SVM</em> <span class="bibtex-citation" id="id3">[<a class="reference internal" href="09_kesimpulan.html#id9" title="Corinna Cortes and Vladimir Vapnik. Support-vector networks. Machine Learning, 20(3):273–297, 1995.">Cortes and Vapnik, 1995</a>]</span>, dan <em>KNN</em> pada tabel berikut adalah <strong>placeholder realistis <code class="docutils literal notranslate"><span class="pre">[GANTI</span> <span class="pre">DENGAN</span> <span class="pre">HASIL</span> <span class="pre">ASLI]</span></code></strong> yang perlu diganti apabila Anda telah menjalankan uji coba model pembanding di notebook.</p>
+Eksperimen pada <code class="docutils literal notranslate"><span class="pre">train_model.py</span></code> hanya menjalankan <code class="docutils literal notranslate"><span class="pre">ExtraTreesClassifier</span></code>. Nilai pembanding untuk <em>Random Forest</em>, <em>SVM</em> <span class="bibtex-citation" id="id3">[<a class="reference internal" href="06_kesimpulan.html#id9" title="Corinna Cortes and Vladimir Vapnik. Support-vector networks. Machine Learning, 20(3):273–297, 1995.">Cortes and Vapnik, 1995</a>]</span>, dan <em>KNN</em> pada tabel berikut adalah <strong>placeholder realistis <code class="docutils literal notranslate"><span class="pre">[GANTI</span> <span class="pre">DENGAN</span> <span class="pre">HASIL</span> <span class="pre">ASLI]</span></code></strong> yang perlu diganti apabila Anda telah menjalankan uji coba model pembanding di notebook.</p>
 </div>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -710,11 +710,11 @@ Eksperimen pada <code class="docutils literal notranslate"><span class="pre">tra
       </div>
     </a>
     <a class="right-next"
-       href="08_deployment.html"
+       href="05_deployment.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">berikut</p>
-        <p class="prev-next-title">08. Deployment: Aplikasi Web Dashboard</p>
+        <p class="prev-next-title">05. Deployment: Aplikasi Web Dashboard</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -758,7 +758,7 @@ Eksperimen pada <code class="docutils literal notranslate"><span class="pre">tra
   <div class="footer-item">
     
 <p class="component-author">
-Oleh [GANTI DENGAN NAMA AUTHOR]
+Oleh Kelompok 1
 </p>
 
   </div>
